@@ -368,6 +368,7 @@ def build_training_samples(df, target_col, cams_col):
 
             feature_list = []
             source_residuals = []
+            source_station_names = []
 
             for source_station, source_metadata in metadata_by_station.items():
 
@@ -403,6 +404,7 @@ def build_training_samples(df, target_col, cams_col):
 
                 feature_list.append(features)
                 source_residuals.append(float(source_residual))
+                source_station_names.append(source_station)
 
             if not feature_list:
                 continue
@@ -428,6 +430,7 @@ def build_training_samples(df, target_col, cams_col):
                     source_residuals,
                     dtype=np.float64,
                 ),
+                "source_stations": tuple(source_station_names),
                 "target_res": float(
                     residual_lookup[target_key]
                 ),
@@ -525,6 +528,38 @@ def fit_theta(
 # LEAVE-ONE-STATION-OUT VALIDATION
 # ---------------------------------------------------------
 
+def exclude_source_station(item, excluded_station):
+    """
+    Remove a held-out station from every training sample's source inputs.
+
+    Without this step, leave-one-station-out validation leaks the held-out
+    station into other stations' source-residual vectors.
+    """
+    source_stations = item.get("source_stations")
+    if source_stations is None:
+        raise ValueError(
+            "Training sample is missing source_stations metadata; "
+            "rebuild the samples before validation."
+        )
+
+    keep = np.asarray(
+        [name != excluded_station for name in source_stations],
+        dtype=bool,
+    )
+
+    if not np.any(keep):
+        return None
+
+    filtered = dict(item)
+    filtered["X_pairs"] = np.asarray(item["X_pairs"])[keep]
+    filtered["src_res"] = np.asarray(item["src_res"])[keep]
+    filtered["source_stations"] = tuple(
+        name for name, retain in zip(source_stations, keep) if retain
+    )
+    return filtered
+
+
+
 def train_and_validate(
     df,
     target_col="pm25",
@@ -576,12 +611,17 @@ def train_and_validate(
 
     for held_out_station in BENGALURU_STATIONS:
 
-        training_items = [
-            item
-            for station, items in samples_by_station.items()
-            if station != held_out_station
-            for item in items
-        ]
+        training_items = []
+        for station, items in samples_by_station.items():
+            if station == held_out_station:
+                continue
+            for item in items:
+                filtered_item = exclude_source_station(
+                    item,
+                    held_out_station,
+                )
+                if filtered_item is not None:
+                    training_items.append(filtered_item)
 
         test_items = samples_by_station[held_out_station]
 
