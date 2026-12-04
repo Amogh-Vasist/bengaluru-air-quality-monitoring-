@@ -16,7 +16,7 @@ EXPECTED_STATION_FILES = {
 }
 
 POLLUTANT_ALIASES = {
-    "PM2.5": {"pm25", "pm2 5", "pm 2 5", "pm2 5 ug m3", "pm25 ug m3"},
+    "PM2.5": {"pm25", "pm2 5", "pm 2 5", "pm2.5", "pm 2.5", "pm2.5 ug m3", "pm 2.5 ug m3", "pm2 5 ug m3", "pm25 ug m3"},
     "PM10": {"pm10", "pm 10", "pm10 ug m3"},
 }
 DATE_ALIASES = {"date", "datetime", "date time", "timestamp", "to date", "end time"}
@@ -30,15 +30,27 @@ def _normalise(value):
     return " ".join(value.split())
 
 
+def _is_date_header(value):
+    return value in DATE_ALIASES or value.startswith("date ") or value.startswith("to date")
+
+
+def _is_pollutant_header(value, pollutant):
+    if value in POLLUTANT_ALIASES[pollutant]:
+        return True
+    if pollutant == "PM2.5":
+        return value.startswith("pm2.5 ") or value.startswith("pm 2.5 ")
+    return value.startswith("pm10 ")
+
+
 def _find_header(raw):
     """Find a row containing a timestamp field and at least one PM column."""
     for row_index in range(min(len(raw), 50)):
         values = [_normalise(v) for v in raw.iloc[row_index].tolist()]
-        has_date = any(v in DATE_ALIASES for v in values)
+        has_date = any(_is_date_header(v) for v in values)
         has_pm = any(
-            v in aliases
+            _is_pollutant_header(v, pollutant)
             for v in values
-            for aliases in POLLUTANT_ALIASES.values()
+            for pollutant in POLLUTANT_ALIASES
         )
         if has_date and has_pm:
             return row_index, values
@@ -47,7 +59,11 @@ def _find_header(raw):
 
 def _column_for(values, aliases):
     for index, value in enumerate(values):
-        if value in aliases:
+        if value in aliases or any(
+            _is_pollutant_header(value, pollutant)
+            for pollutant, known_aliases in POLLUTANT_ALIASES.items()
+            if aliases is known_aliases
+        ):
             return index
     return None
 
@@ -63,7 +79,7 @@ def _parse_sheet(raw, station):
         for i, v in enumerate(raw.iloc[header_row].tolist())
     ]
     # Resolve positions by the normalized header row to tolerate duplicate labels.
-    date_pos = _column_for(header_values, DATE_ALIASES)
+    date_pos = next((i for i, value in enumerate(header_values) if _is_date_header(value)), None)
     time_pos = _column_for(header_values, TIME_ALIASES)
     if date_pos is None:
         return None, "No date/time column"
@@ -75,7 +91,7 @@ def _parse_sheet(raw, station):
 
     pieces = []
     for pollutant, aliases in POLLUTANT_ALIASES.items():
-        pos = _column_for(header_values, aliases)
+        pos = next((i for i, value in enumerate(header_values) if _is_pollutant_header(value, pollutant)), None)
         if pos is None:
             continue
         values = pd.to_numeric(data.iloc[:, pos], errors="coerce")
