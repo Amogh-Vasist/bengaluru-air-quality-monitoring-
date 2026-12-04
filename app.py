@@ -1,7 +1,7 @@
 
 import os
 import re
-import warnings
+from pathlib import Path
 
 import joblib
 import requests
@@ -490,27 +490,35 @@ def load_models():
     warnings_list = []
 
     model_files = [
-        ("phase_shift_pm25.pkl", "pm25"),
-        ("phase_shift_pm10.pkl", "pm10"),
+        (Path(__file__).resolve().parent / "phase_shift_pm25.pkl", "pm25"),
+        (Path(__file__).resolve().parent / "phase_shift_pm10.pkl", "pm10"),
     ]
 
-    for filename, pollutant in model_files:
-        if not os.path.exists(filename):
-            warnings_list.append(f"{filename} not found; using baseline weights.")
+    for model_path, pollutant in model_files:
+        if not model_path.is_file():
+            warnings_list.append(
+                f"{model_path.name} not found; using baseline weights."
+            )
             continue
 
         try:
-            loaded = joblib.load(filename)
+            loaded = joblib.load(model_path)
 
-            # Accept the model object or a saved seven-element theta vector.
+            # Accept the model object, a metadata bundle, or a theta vector.
             if isinstance(loaded, PhaseShiftCouplingModel):
                 candidate = loaded
-
+            elif isinstance(loaded, dict) and "model" in loaded:
+                candidate = loaded["model"]
             elif isinstance(loaded, dict) and "theta" in loaded:
                 candidate = PhaseShiftCouplingModel(loaded["theta"])
-
             else:
                 candidate = PhaseShiftCouplingModel(loaded)
+
+            if not isinstance(candidate, PhaseShiftCouplingModel):
+                raise TypeError("Saved artifact is not a PhaseShiftCouplingModel.")
+
+            if candidate.theta.shape != (PhaseShiftCouplingModel.N_FEATURES,):
+                raise ValueError("Saved model has an incompatible feature count.")
 
             if pollutant == "pm25":
                 model_25 = candidate
@@ -521,7 +529,8 @@ def load_models():
 
         except Exception as exc:
             warnings_list.append(
-                f"Could not load {filename}: {exc}. Using baseline weights."
+                f"Could not load {model_path.name}: {exc}. "
+                "Using baseline weights."
             )
 
     return (
