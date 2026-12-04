@@ -898,7 +898,7 @@ with col_left:
     map_object = folium.Map(
         location=[12.96, 77.60],
         zoom_start=11,
-        tiles="CartoDB positron",
+        tiles="OpenStreetMap",
     )
 
     # Reference station metadata points.
