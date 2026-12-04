@@ -194,9 +194,6 @@ for c in TRAFFIC_CORRIDORS:
     directive, color, rationale = generate_control_directive(c, aqi_before, pred_pm25, pred_pm10, state["wind_speed"])
 
     results.append({
-        directive, color, rationale = generate_control_directive(c, aqi_before, pred_pm25, pred_pm10, state["wind_speed"])
-
-    results.append({
         "Corridor": c["name"],
         "Phase Regime": c["regime"],
         "Pred PM2.5": round(pred_pm25, 1),
