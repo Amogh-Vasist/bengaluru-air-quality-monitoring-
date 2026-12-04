@@ -1,4 +1,4 @@
-"""Bengaluru air-quality dashboard with an interactive road-level map."""
+"""Bengaluru air-quality dashboard with an optional interactive road map."""
 from pathlib import Path
 
 import folium
@@ -25,44 +25,46 @@ st.caption(
     "air-quality measurements remain sourced only from the CPCB workbooks."
 )
 
+
 @st.cache_data(ttl=24 * 60 * 60, show_spinner=False)
-def load_road_features():
-    return fetch_bengaluru_roads()
+def load_road_features(include_local_roads: bool = False):
+    return fetch_bengaluru_roads(include_local_roads=include_local_roads)
 
 
-with st.expander("Interactive Bengaluru road map (load on demand)", expanded=False):
-    st.caption("The full OpenStreetMap network is large. The CPCB dashboard loads independently; open this map only when you need road selection.")
-    include_local_roads = st.checkbox("Include residential, service and other local roads (slower)", value=False, key="include_local_roads")
+with st.expander("Interactive Bengaluru road map (optional; loads on demand)", expanded=False):
+    st.caption(
+        "The map is optional and loads only when requested. Major roads are "
+        "loaded first to keep the dashboard responsive. Local streets can be "
+        "included separately, but may take longer."
+    )
+    include_local_roads = st.checkbox(
+        "Include residential, service and other local roads (slower)",
+        value=False,
+        key="include_local_roads",
+    )
     if st.button("Load / refresh interactive road map", key="load_bengaluru_road_map"):
         st.session_state["show_road_map"] = True
     if st.session_state.get("show_road_map", False):
-        with st.spinner("Loading the Bengaluru road network from OpenStreetMap..."):
-            try:
-                road_data = load_road_features()
-                road_count = len(road_data["features"])
-            except Exception as exc:
-                road_data = None
-                road_count = 0
-                road_error = str(exc)
-        
+        try:
+            with st.spinner("Loading major Bengaluru roads from OpenStreetMap..."):
+                road_data = load_road_features(include_local_roads)
+            road_count = len(road_data["features"])
+        except Exception as exc:
+            road_data = None
+            road_count = 0
+            road_error = str(exc)
+
         if road_data:
-            major_types = {"motorway", "trunk", "primary", "secondary", "tertiary"}
-            if not include_local_roads:
-                road_data = {
-                    "type": "FeatureCollection",
-                    "features": [
-                        feature for feature in road_data["features"]
-                        if feature.get("properties", {}).get("road_type", "").lower()
-                        in major_types
-                    ],
-                }
             st.subheader("Explore road-specific air-quality forecasts")
             st.caption(
-                f"Displaying {len(road_data['features']):,} road features "
-                f"({road_count:,} available in the full Bengaluru network). "
-                "Enable local roads above to include residential and service roads."
+                f"Displaying {road_count:,} mapped road features. "
+                + (
+                    "Local roads are included."
+                    if include_local_roads
+                    else "Showing major roads first; local roads are excluded for speed."
+                )
             )
-        
+
             road_map = folium.Map(
                 location=[12.9716, 77.5946],
                 zoom_start=11,
@@ -70,26 +72,26 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
                 control_scale=True,
                 prefer_canvas=True,
             )
-        
+
             road_colours = {
-                "motorway": "#7c3aed",
-                "trunk": "#dc2626",
-                "primary": "#ea580c",
-                "secondary": "#d97706",
-                "tertiary": "#ca8a04",
-                "residential": "#2563eb",
-                "unclassified": "#64748b",
-                "service": "#0f766e",
+                "Motorway": "#7c3aed",
+                "Trunk": "#dc2626",
+                "Primary": "#ea580c",
+                "Secondary": "#d97706",
+                "Tertiary": "#ca8a04",
+                "Residential": "#2563eb",
+                "Unclassified": "#64748b",
+                "Service": "#0f766e",
             }
-        
+
             def road_style(feature):
-                road_type = feature["properties"].get("road_type", "").lower().replace(" ", "_")
+                road_type = feature["properties"].get("road_type", "Road")
                 return {
                     "color": road_colours.get(road_type, "#64748b"),
-                    "weight": 2.2 if road_type in {"primary", "secondary", "trunk"} else 1.4,
+                    "weight": 2.2 if road_type in {"Primary", "Secondary", "Trunk"} else 1.4,
                     "opacity": 0.82,
                 }
-        
+
             roads_layer = folium.GeoJson(
                 road_data,
                 name="Bengaluru roads",
@@ -126,7 +128,7 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
             )
             roads_layer.add_to(road_map)
             folium.LayerControl(collapsed=True).add_to(road_map)
-        
+
             selected_road = st.session_state.get("selected_road")
             if selected_road:
                 folium.GeoJson(
@@ -137,10 +139,10 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
                     },
                     tooltip="Currently selected road",
                 ).add_to(road_map)
-        
+
             map_result = st_folium(
                 road_map,
-                height=680,
+                height=620,
                 use_container_width=True,
                 key="bengaluru_interactive_roads",
                 returned_objects=["last_clicked", "zoom", "center"],
@@ -159,16 +161,13 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
                     if nearest:
                         st.session_state["selected_road"] = nearest["feature"]
                         st.session_state["selected_road_distance_m"] = nearest["distance_m"]
-                        # Re-render the map with the selected road highlighted. The
-                        # processed-click key prevents a rerun loop if last_clicked
-                        # remains in the component payload.
                         st.rerun()
                     else:
                         st.info(
                             "No mapped road was found within 45 metres of that click. "
                             "Click directly on or closer to a road line."
                         )
-        
+
             selected_road = st.session_state.get("selected_road")
             st.subheader("Selected road")
             if selected_road:
@@ -195,17 +194,22 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
                 )
             else:
                 st.info("Click a road on the map to populate this road-specific panel.")
-        
+
             st.caption(
                 "Map data © OpenStreetMap contributors, available under the "
                 "[Open Database License (ODbL)](https://www.openstreetmap.org/copyright)."
             )
         else:
-            st.error("The Bengaluru road map could not be loaded.")
+            st.error("The OpenStreetMap road service is temporarily unavailable.")
             st.warning(road_error)
+            st.caption(
+                "The CPCB station observations below remain available. "
+                "You can retry the optional map later."
+            )
             if st.button("Retry loading road network"):
                 load_road_features.clear()
                 st.rerun()
+
 
 st.header("CPCB station observations and source-data audit")
 with st.spinner("Loading CPCB station workbooks..."):
@@ -213,9 +217,7 @@ with st.spinner("Loading CPCB station workbooks..."):
         Path(__file__).resolve().parent
     )
 
-parsed_stations = (
-    observations["station"].nunique() if not observations.empty else 0
-)
+parsed_stations = observations["station"].nunique() if not observations.empty else 0
 total_rows = len(observations)
 
 m1, m2, m3 = st.columns(3)
@@ -261,9 +263,7 @@ else:
         ).sort_index()
         st.line_chart(chart_data)
         display = station_data.sort_values("timestamp", ascending=False).copy()
-        display["timestamp"] = display["timestamp"].dt.strftime(
-            "%d %b %Y %H:%M"
-        )
+        display["timestamp"] = display["timestamp"].dt.strftime("%d %b %Y %H:%M")
         st.dataframe(display, use_container_width=True, hide_index=True)
         st.download_button(
             "Download parsed CPCB observations (CSV)",
