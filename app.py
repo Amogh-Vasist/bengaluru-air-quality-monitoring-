@@ -25,18 +25,17 @@ st.caption(
     "air-quality measurements remain sourced only from the CPCB workbooks."
 )
 
+@st.cache_data(ttl=24 * 60 * 60, show_spinner=False)
+def load_road_features():
+    return fetch_bengaluru_roads()
+
+
 with st.expander("Interactive Bengaluru road map (load on demand)", expanded=False):
     st.caption("The full OpenStreetMap network is large. The CPCB dashboard loads independently; open this map only when you need road selection.")
     include_local_roads = st.checkbox("Include residential, service and other local roads (slower)", value=False, key="include_local_roads")
     if st.button("Load / refresh interactive road map", key="load_bengaluru_road_map"):
         st.session_state["show_road_map"] = True
-        load_road_features.clear() if "load_road_features" in globals() else None
     if st.session_state.get("show_road_map", False):
-        @st.cache_data(ttl=24 * 60 * 60, show_spinner=False)
-        def load_road_features():
-            return fetch_bengaluru_roads()
-        
-        
         with st.spinner("Loading the Bengaluru road network from OpenStreetMap..."):
             try:
                 road_data = load_road_features()
@@ -47,11 +46,21 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
                 road_error = str(exc)
         
         if road_data:
+            major_types = {"motorway", "trunk", "primary", "secondary", "tertiary"}
+            if not include_local_roads:
+                road_data = {
+                    "type": "FeatureCollection",
+                    "features": [
+                        feature for feature in road_data["features"]
+                        if feature.get("properties", {}).get("road_type", "").lower()
+                        in major_types
+                    ],
+                }
             st.subheader("Explore road-specific air-quality forecasts")
             st.caption(
-                f"{road_count:,} mapped road features loaded. Click any road line to "
-                "see its identity and forecast status. Road coverage reflects "
-                "OpenStreetMap mapping completeness and may not include every road."
+                f"Displaying {len(road_data['features']):,} road features "
+                f"({road_count:,} available in the full Bengaluru network). "
+                "Enable local roads above to include residential and service roads."
             )
         
             road_map = folium.Map(
@@ -195,20 +204,6 @@ with st.expander("Interactive Bengaluru road map (load on demand)", expanded=Fal
             st.error("The Bengaluru road map could not be loaded.")
             st.warning(road_error)
             if st.button("Retry loading road network"):
-                load_road_features.clear()
-                st.rerun()
-        if road_data:
-            major_types = {"motorway", "trunk", "primary", "secondary", "tertiary"}
-            display_features = road_data["features"] if include_local_roads else [
-                feature for feature in road_data["features"]
-                if feature.get("properties", {}).get("road_type", "").lower() in major_types
-            ]
-            st.caption(f"Displaying {len(display_features):,} of {road_count:,} mapped road features. Turn on local roads to display the full network; rendering all roads may be slow.")
-            road_data = {"type": "FeatureCollection", "features": display_features}
-        else:
-            st.error("The Bengaluru road map could not be loaded.")
-            st.warning(road_error)
-            if st.button("Retry loading road network", key="retry_bengaluru_roads"):
                 load_road_features.clear()
                 st.rerun()
 
