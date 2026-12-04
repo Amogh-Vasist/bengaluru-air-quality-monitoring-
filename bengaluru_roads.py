@@ -14,11 +14,9 @@ OVERPASS_ENDPOINTS = (
 
 OVERPASS_QUERY = """
 [out:json][timeout:180];
-(
-  area["name"~"^(Bengaluru|Bangalore|Bruhat Bengaluru Mahanagara Palike)$"]
-       ["boundary"="administrative"]["admin_level"~"^(6|8)$"]->.city;
-  way["highway"](area.city);
-);
+area["name"~"^(Bengaluru|Bangalore|Bruhat Bengaluru Mahanagara Palike)$"]
+     ["boundary"="administrative"]["admin_level"~"^(6|8)$"]->.city;
+way["highway"](area.city);
 out tags geom;
 """
 
