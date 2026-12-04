@@ -1,6 +1,11 @@
 import unittest
+from unittest.mock import Mock, patch
 
-from bengaluru_roads import nearest_road_to_point
+from bengaluru_roads import (
+    OVERPASS_QUERIES,
+    fetch_bengaluru_roads,
+    nearest_road_to_point,
+)
 
 
 class NearestRoadSelectionTests(unittest.TestCase):
@@ -66,6 +71,49 @@ class NearestRoadSelectionTests(unittest.TestCase):
         )
         self.assertIsNotNone(result)
         self.assertIs(result["feature"], self.road)
+
+
+class OverpassBoundaryQueryTests(unittest.TestCase):
+    @staticmethod
+    def response(elements):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"elements": elements}
+        return response
+
+    def test_primary_query_uses_known_bengaluru_relation(self):
+        self.assertIn("rel(7902476)", OVERPASS_QUERIES[0])
+        self.assertNotIn('["admin_level"="8"]', OVERPASS_QUERIES[0])
+
+    @patch("bengaluru_roads.requests.post")
+    def test_empty_primary_result_falls_back_to_next_endpoint(self, post):
+        way = {
+            "type": "way",
+            "id": 123,
+            "tags": {"highway": "primary", "name": "Test Road"},
+            "geometry": [
+                {"lon": 77.5945, "lat": 12.9715},
+                {"lon": 77.5955, "lat": 12.9715},
+            ],
+        }
+        post.side_effect = [
+            self.response([]),
+            self.response([way]),
+        ]
+
+        result = fetch_bengaluru_roads()
+
+        self.assertEqual(len(result["features"]), 1)
+        self.assertEqual(result["features"][0]["properties"]["road_name"], "Test Road")
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("rel(7902476)", post.call_args_list[0].kwargs["data"]["data"])
+
+    @patch("bengaluru_roads.requests.post")
+    def test_all_empty_results_raise_clear_error(self, post):
+        post.return_value = self.response([])
+
+        with self.assertRaisesRegex(RuntimeError, "relation 7902476"):
+            fetch_bengaluru_roads()
 
 
 if __name__ == "__main__":
