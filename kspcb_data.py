@@ -147,3 +147,41 @@ def parse_government_records(records):
         subset=["station", "pollutant"],
         keep="last",
     ).reset_index(drop=True)
+
+
+def empty_observations():
+    """Return an empty frame with the canonical government observation schema."""
+    return pd.DataFrame(
+        columns=["station", "pollutant", "value", "timestamp", "raw_station"]
+    )
+
+
+def build_station_table(observations):
+    """Return all 11 KSPCB stations, safely marking missing readings unavailable."""
+    expected_columns = {"station", "pollutant", "value", "timestamp"}
+    if observations is None or observations.empty:
+        observations = empty_observations()
+    elif not expected_columns.issubset(observations.columns):
+        observations = empty_observations()
+
+    rows = []
+    pollutants = ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3")
+    for station in KSPCB_STATIONS:
+        subset = observations[observations["station"] == station]
+        row = {"KSPCB CAAQMS station": station}
+        if subset.empty:
+            row["Latest government observation (IST)"] = "Unavailable"
+            for pollutant in pollutants:
+                row[pollutant] = None
+        else:
+            latest_timestamp = subset["timestamp"].max()
+            row["Latest government observation (IST)"] = (
+                latest_timestamp.strftime("%d %b %Y, %H:%M")
+                if pd.notna(latest_timestamp)
+                else "Timestamp not supplied"
+            )
+            latest_by_pollutant = subset.set_index("pollutant")["value"].to_dict()
+            for pollutant in pollutants:
+                row[pollutant] = latest_by_pollutant.get(pollutant)
+        rows.append(row)
+    return pd.DataFrame(rows)
