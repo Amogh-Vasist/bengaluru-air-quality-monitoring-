@@ -6,10 +6,15 @@ network from Overpass and never supplies air-quality measurements.
 """
 from __future__ import annotations
 
+import threading
+import time
+
 import requests
 
 NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
-USER_AGENT = "BengaluruAirQualityMonitor/1.0 (open-source educational dashboard)"
+USER_AGENT = "BengaluruAirQualityMonitor/1.0 (+https://github.com/Amogh-Vasist/bengaluru-air-quality-monitoring-)"
+_REQUEST_LOCK = threading.Lock()
+_LAST_REQUEST_AT = 0.0
 
 
 def identify_road_at_point(latitude: float, longitude: float) -> dict:
@@ -24,8 +29,15 @@ def identify_road_at_point(latitude: float, longitude: float) -> dict:
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise ValueError("Map coordinates are outside valid latitude/longitude ranges.")
 
+    global _LAST_REQUEST_AT
     try:
-        response = requests.get(
+        # Respect the public Nominatim service policy: no more than one
+        # request per second from this application process.
+        with _REQUEST_LOCK:
+            wait_seconds = 1.0 - (time.monotonic() - _LAST_REQUEST_AT)
+            if wait_seconds > 0:
+                time.sleep(wait_seconds)
+            response = requests.get(
             NOMINATIM_REVERSE_URL,
             params={
                 "format": "jsonv2",
@@ -35,8 +47,9 @@ def identify_road_at_point(latitude: float, longitude: float) -> dict:
                 "addressdetails": 1,
             },
             headers={"User-Agent": USER_AGENT},
-            timeout=(5, 10),
-        )
+                timeout=(5, 10),
+            )
+            _LAST_REQUEST_AT = time.monotonic()
         response.raise_for_status()
         payload = response.json()
     except (requests.RequestException, ValueError) as exc:
