@@ -1,89 +1,79 @@
 import unittest
 from unittest.mock import Mock, patch
 
+import requests
+
 from bengaluru_roads import (
-    BENGALURU_OVERPASS_AREA_ID,
-    OVERPASS_QUERIES,
-    _queries,
-    fetch_bengaluru_roads,
-    nearest_road_to_point,
+    NOMINATIM_REVERSE_URL,
+    identify_road_at_point,
 )
 
 
-class NearestRoadSelectionTests(unittest.TestCase):
-    def setUp(self):
-        self.road = {
-            "type": "Feature",
-            "bbox": [77.5945, 12.9715, 77.5955, 12.9715],
-            "geometry": {"type": "LineString", "coordinates": [[77.5945, 12.9715], [77.5955, 12.9715]]},
-            "properties": {"road_name": "Test Road", "osm_id": "123"},
-        }
-        self.road_data = {"type": "FeatureCollection", "features": [self.road]}
-
-    def test_click_on_road_resolves_feature(self):
-        result = nearest_road_to_point(self.road_data, latitude=12.9715, longitude=77.5950)
-        self.assertIsNotNone(result)
-        self.assertIs(result["feature"], self.road)
-        self.assertAlmostEqual(result["distance_m"], 0.0, places=6)
-
-    def test_click_near_road_resolves_within_tolerance(self):
-        result = nearest_road_to_point(self.road_data, latitude=12.9716, longitude=77.5950, max_distance_m=20.0)
-        self.assertIsNotNone(result)
-        self.assertLessEqual(result["distance_m"], 20.0)
-
-    def test_click_outside_tolerance_returns_none(self):
-        result = nearest_road_to_point(self.road_data, latitude=12.9730, longitude=77.5950, max_distance_m=45.0)
-        self.assertIsNone(result)
-
-    def test_bbox_skips_distant_features(self):
-        distant = {
-            "type": "Feature",
-            "bbox": [77.60, 12.98, 77.61, 12.98],
-            "geometry": {"type": "LineString", "coordinates": [[77.60, 12.98], [77.61, 12.98]]},
-            "properties": {"road_name": "Distant Road", "osm_id": "456"},
-        }
-        result = nearest_road_to_point({"type": "FeatureCollection", "features": [distant, self.road]}, latitude=12.9715, longitude=77.5950)
-        self.assertIsNotNone(result)
-        self.assertIs(result["feature"], self.road)
-
-
-class OverpassBoundaryQueryTests(unittest.TestCase):
+class ReverseGeocodingTests(unittest.TestCase):
     @staticmethod
-    def response(elements):
+    def response(payload):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"elements": elements}
+        response.json.return_value = payload
         return response
 
-    def test_primary_query_uses_direct_area_id(self):
-        self.assertEqual(BENGALURU_OVERPASS_AREA_ID, 3_607_902_476)
-        self.assertIn("area:3607902476", OVERPASS_QUERIES[0])
-        self.assertNotIn("map_to_area", OVERPASS_QUERIES[0])
-        self.assertIn("rel(7902476)", OVERPASS_QUERIES[1])
-        self.assertIn("primary|secondary|tertiary", OVERPASS_QUERIES[0])
-        self.assertNotIn('["highway"~', _queries(include_local_roads=True)[0])
+    @patch("bengaluru_roads.requests.get")
+    def test_click_resolves_road_name_and_osm_identity(self, get):
+        get.return_value = self.response(
+            {
+                "display_name": "MG Road, Bengaluru, Karnataka, India",
+                "address": {"road": "MG Road", "city": "Bengaluru"},
+                "osm_type": "way",
+                "osm_id": 12345,
+                "category": "highway",
+                "type": "primary",
+            }
+        )
 
-    @patch("bengaluru_roads.requests.post")
-    def test_empty_primary_result_falls_back_to_next_endpoint(self, post):
-        way = {
-            "type": "way",
-            "id": 123,
-            "tags": {"highway": "primary", "name": "Test Road"},
-            "geometry": [{"lon": 77.5945, "lat": 12.9715}, {"lon": 77.5955, "lat": 12.9715}],
-        }
-        post.side_effect = [self.response([]), self.response([way])]
-        result = fetch_bengaluru_roads()
-        self.assertEqual(len(result["features"]), 1)
-        self.assertEqual(result["features"][0]["properties"]["road_name"], "Test Road")
-        self.assertEqual(post.call_count, 2)
-        self.assertEqual(post.call_args_list[0].kwargs["timeout"], (5, 15))
-        self.assertIn("area:3607902476", post.call_args_list[0].kwargs["data"]["data"])
+        result = identify_road_at_point(12.975, 77.606)
 
-    @patch("bengaluru_roads.requests.post")
-    def test_all_empty_results_raise_clear_error(self, post):
-        post.return_value = self.response([])
+        self.assertEqual(result["road_name"], "MG Road")
+        self.assertTrue(result["is_road"])
+        self.assertEqual(result["osm_id"], "12345")
+        self.assertEqual(get.call_args.args[0], NOMINATIM_REVERSE_URL)
+        self.assertEqual(get.call_args.kwargs["timeout"], (5, 10))
+        self.assertEqual(get.call_args.kwargs["params"]["format"], "jsonv2")
+
+    @patch("bengaluru_roads.requests.get")
+    def test_non_road_feature_is_not_misrepresented_as_road(self, get):
+        get.return_value = self.response(
+            {
+                "display_name": "A building, Bengaluru, India",
+                "address": {"building": "A building", "city": "Bengaluru"},
+                "osm_type": "way",
+                "osm_id": 88,
+            }
+        )
+
+        result = identify_road_at_point(12.975, 77.606)
+
+        self.assertFalse(result["is_road"])
+        self.assertEqual(result["road_name"], "No named road identified at this point")
+
+    def test_invalid_coordinates_are_rejected_before_request(self):
+        with patch("bengaluru_roads.requests.get") as get:
+            with self.assertRaisesRegex(ValueError, "valid latitude/longitude"):
+                identify_road_at_point(120, 77.6)
+            get.assert_not_called()
+
+    @patch("bengaluru_roads.requests.get")
+    def test_service_failure_has_clear_message(self, get):
+        get.side_effect = requests.Timeout("timed out")
+
         with self.assertRaisesRegex(RuntimeError, "temporarily unavailable"):
-            fetch_bengaluru_roads()
+            identify_road_at_point(12.975, 77.606)
+
+    @patch("bengaluru_roads.requests.get")
+    def test_empty_reverse_result_is_reported(self, get):
+        get.return_value = self.response({})
+
+        with self.assertRaisesRegex(RuntimeError, "could not identify"):
+            identify_road_at_point(12.975, 77.606)
 
 
 if __name__ == "__main__":
