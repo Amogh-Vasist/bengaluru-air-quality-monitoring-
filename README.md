@@ -1,8 +1,8 @@
-# Bengaluru Air-Aware Traffic Control
+# Bengaluru KSPCB CAAQMS Air Quality Monitor
 
-A Streamlit research prototype for visualising regional particulate estimates,
-weather conditions, Bengaluru reference locations, and illustrative traffic
-mitigation scenarios.
+A Streamlit dashboard restricted to government-recorded observations from
+**exactly 11 KSPCB-operated Bengaluru Continuous Ambient Air Quality
+Monitoring Stations (CAAQMS)**.
 
 ## Run locally
 
@@ -17,40 +17,51 @@ streamlit run app.py
 
 ## Streamlit Community Cloud
 
-1. Select this repository and the branch you want to deploy.
-2. Set the app entry point to `app.py`.
-3. Keep `requirements.txt` in the repository root.
-4. Optional: add `DATA_GOV_API_KEY` in the app's Secrets settings to enable
-   the government-feed request.
+1. Deploy this repository and select `app.py` as the main file.
+2. Add `DATA_GOV_API_KEY` under Manage app → Settings → Secrets.
+3. Restart the app after changing the secret.
 
-The app can display the regional Open-Meteo baseline without the optional
-government API key. If the regional API is unavailable, the dashboard reports
-the failure rather than inventing pollution observations.
+The dashboard queries the government air-quality resource and applies a strict
+allowlist for the 11 KSPCB Bengaluru stations. It supports the government's
+`avg_value` field and the older `pollutant_avg` field.
 
-## Model and data limitations
+## Station scope
 
-- Open-Meteo PM2.5 and PM10 values are regional, model-derived estimates, not
-  direct readings at each listed corridor or reference station.
-- The current training pipeline synthesises station-level targets from the
-  regional baseline and hand-authored station metadata. It does **not** train
-  on measured CPCB/KSPCB station time series.
-- Consequently, its validation results measure agreement with that synthetic
-  simulation, not real-world air-quality forecasting accuracy.
-- The live dashboard only has a single current government-feed residual per
-  matched station. It does not have the historical station residual sequence
-  needed for genuine wind-transport lag estimation; lagged lookups therefore
-  fall back to the current observation.
-- PM-only AQI is an indicative particulate sub-index, not a complete official
-  CPCB AQI. The traffic-control reduction factors are illustrative scenarios,
-  not measured intervention effects.
+1. City Railway Station (Majestic)
+2. Nisarga Bhavan (Saneguruvanahalli)
+3. Veterinary College (Hebbal)
+4. Shalini Ground (Jayanagar 5th Block)
+5. KAVIKA (Mysore Road)
+6. NIMHANS (Hombegowda Nagar)
+7. HSR Layout (Central Silk Board)
+8. Jigani Industrial Area (Anekal)
+9. RV College of Engineering (Kengeri)
+10. Kasturinagar (RTO)
+11. NTTF (Peenya Industrial Area)
 
-Do not use this prototype as an official pollution-monitoring source or as an
-autonomous traffic-control system. To claim predictive accuracy, replace the
-synthetic training targets with timestamped, quality-controlled station
-measurements and evaluate on a strictly later time period that was never used
-for fitting or feature selection.
+CPCB-operated stations, including BTM Layout and CPCB Peenya, are excluded.
 
-## Basic tests
+## Data integrity rules
+
+- Only source-reported government station observations are displayed.
+- Missing observations remain blank or unavailable; the app does not fill
+  gaps with Open-Meteo, nearby stations, synthetic readings, or forecasts.
+- The source timestamp is shown with the observation.
+- The dashboard does not calculate an official CPCB AQI from an incomplete
+  pollutant set.
+- A connection failure is reported as a feed failure; it is not presented as
+  proof that the API key is invalid.
+
+## Model status
+
+The previous trainer created synthetic station-level targets from regional
+Open-Meteo estimates. That training script is now disabled so it cannot create
+model artifacts that might be mistaken for models trained on measured KSPCB
+data. Corridor predictions remain out of scope until a verified historical
+dataset for these same 11 KSPCB stations is available and a proper
+time-ordered validation process is implemented.
+
+## Tests
 
 ```bash
 python -m unittest discover -s tests -v
