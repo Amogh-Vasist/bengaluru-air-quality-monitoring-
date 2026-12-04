@@ -15,7 +15,7 @@ OVERPASS_ENDPOINTS = (
 OVERPASS_QUERY = """
 [out:json][timeout:180];
 area["name"~"^(Bengaluru|Bangalore|Bruhat Bengaluru Mahanagara Palike)$"]
-     ["boundary"="administrative"]["admin_level"~"^(6|8)$"]->.city;
+     ["boundary"="administrative"]["admin_level"="8"]->.city;
 way["highway"](area.city);
 out tags geom;
 """
@@ -90,3 +90,56 @@ def fetch_bengaluru_roads() -> dict:
         )
 
     return {"type": "FeatureCollection", "features": features}
+
+
+def _point_segment_distance_m(lat: float, lon: float, a: list, b: list) -> float:
+    """Approximate local point-to-segment distance in metres."""
+    scale_x = 111_320.0 * math.cos(math.radians(lat))
+    scale_y = 110_540.0
+    px, py = lon * scale_x, lat * scale_y
+    ax, ay = a[0] * scale_x, a[1] * scale_y
+    bx, by = b[0] * scale_x, b[1] * scale_y
+    dx, dy = bx - ax, by - ay
+    length_sq = dx * dx + dy * dy
+    if length_sq == 0:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length_sq))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def nearest_road_to_point(
+    road_data: dict,
+    latitude: float,
+    longitude: float,
+    max_distance_m: float = 45.0,
+) -> dict | None:
+    """Resolve a map click to the nearest road segment within a safe tolerance."""
+    lat_margin = max_distance_m / 110_540.0
+    lon_margin = max_distance_m / (
+        111_320.0 * max(math.cos(math.radians(latitude)), 0.2)
+    )
+    best_feature = None
+    best_distance = float("inf")
+    for feature in road_data.get("features", []):
+        coords = feature.get("geometry", {}).get("coordinates", [])
+        if len(coords) < 2:
+            continue
+        min_lon = min(point[0] for point in coords)
+        max_lon = max(point[0] for point in coords)
+        min_lat = min(point[1] for point in coords)
+        max_lat = max(point[1] for point in coords)
+        if (
+            longitude < min_lon - lon_margin
+            or longitude > max_lon + lon_margin
+            or latitude < min_lat - lat_margin
+            or latitude > max_lat + lat_margin
+        ):
+            continue
+        for start, end in zip(coords, coords[1:]):
+            distance = _point_segment_distance_m(latitude, longitude, start, end)
+            if distance < best_distance:
+                best_distance = distance
+                best_feature = feature
+    if best_feature is None or best_distance > max_distance_m:
+        return None
+    return {"feature": best_feature, "distance_m": best_distance}
