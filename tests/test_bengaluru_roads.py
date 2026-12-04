@@ -44,6 +44,7 @@ class ReverseGeocodingTests(unittest.TestCase):
         get.return_value = self.response(
             {
                 "display_name": "A building, Bengaluru, India",
+                "name": "Some building",
                 "address": {"building": "A building", "city": "Bengaluru"},
                 "osm_type": "way",
                 "osm_id": 88,
