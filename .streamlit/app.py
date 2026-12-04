@@ -16,5 +16,6 @@ repository_root = str(REPOSITORY_ROOT)
 sys.path.insert(0, repository_root)
 importlib.invalidate_caches()
 sys.modules.pop("cpcb_excel_data", None)
+sys.modules.pop("bengaluru_roads", None)
 
 runpy.run_path(str(REPOSITORY_ROOT / "app.py"), run_name="__main__")
