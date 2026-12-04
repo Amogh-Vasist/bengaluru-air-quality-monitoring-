@@ -405,7 +405,34 @@ def fetch_cpcb_readings(api_key):
         return output, "CPCB/KSPCB data.gov.in API"
 
     except requests.RequestException as exc:
-        return {}, f"Government API request failed: {exc}"
+        # Never display the raw exception: requests includes the full URL,
+        # which contains the data.gov.in API key in its query string.
+        response = getattr(exc, "response", None)
+        status_code = getattr(response, "status_code", None)
+
+        if status_code is not None:
+            return {}, (
+                f"Government API returned HTTP {status_code}. "
+                "Check the resource, API key permissions and request parameters."
+            )
+
+        if isinstance(exc, requests.exceptions.ConnectionError):
+            return {}, (
+                "Could not establish a connection to api.data.gov.in. "
+                "This is a network/server reachability issue, not proof of an "
+                "invalid API key. Regional Open-Meteo estimates remain in use."
+            )
+
+        if isinstance(exc, requests.exceptions.Timeout):
+            return {}, (
+                "The government API request timed out. "
+                "Regional Open-Meteo estimates remain in use."
+            )
+
+        return {}, (
+            f"Government API request failed ({type(exc).__name__}). "
+            "Sensitive request details have been hidden."
+        )
 
     except (ValueError, KeyError, TypeError) as exc:
         return {}, f"Government API response error: {exc}"
