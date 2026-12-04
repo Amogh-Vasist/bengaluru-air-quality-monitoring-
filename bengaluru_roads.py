@@ -37,19 +37,19 @@ def identify_road_at_point(latitude: float, longitude: float) -> dict:
             wait_seconds = 1.0 - (time.monotonic() - _LAST_REQUEST_AT)
             if wait_seconds > 0:
                 time.sleep(wait_seconds)
+            _LAST_REQUEST_AT = time.monotonic()
             response = requests.get(
-            NOMINATIM_REVERSE_URL,
-            params={
-                "format": "jsonv2",
-                "lat": latitude,
-                "lon": longitude,
-                "zoom": 18,
-                "addressdetails": 1,
-            },
-            headers={"User-Agent": USER_AGENT},
+                NOMINATIM_REVERSE_URL,
+                params={
+                    "format": "jsonv2",
+                    "lat": latitude,
+                    "lon": longitude,
+                    "zoom": 18,
+                    "addressdetails": 1,
+                },
+                headers={"User-Agent": USER_AGENT},
                 timeout=(5, 10),
             )
-            _LAST_REQUEST_AT = time.monotonic()
         response.raise_for_status()
         payload = response.json()
     except (requests.RequestException, ValueError) as exc:
