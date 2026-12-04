@@ -31,7 +31,10 @@ def lookup_clicked_road(latitude: float, longitude: float):
     return identify_road_at_point(latitude, longitude)
 
 
-with st.expander("Interactive Bengaluru road map (optional; no bulk road download)", expanded=False):
+with st.expander(
+    "Interactive Bengaluru road map (optional; no bulk road download)",
+    expanded=st.session_state.get("show_road_map", False),
+):
     st.caption(
         "The map is rendered from OpenStreetMap tiles, so the app does not "
         "download the entire Bengaluru road network. Click a road to identify "
@@ -54,6 +57,15 @@ with st.expander("Interactive Bengaluru road map (optional; no bulk road downloa
             tooltip="Bengaluru city centre",
             popup="Bengaluru",
         ).add_to(road_map)
+        selected_point = st.session_state.get("selected_map_point")
+        if selected_point:
+            folium.Marker(
+                selected_point,
+                tooltip="Selected map location",
+                popup="Selected location for road identification",
+                icon=folium.Icon(color="red", icon="map-marker"),
+            ).add_to(road_map)
+
         map_result = st_folium(
             road_map,
             height=620,
@@ -70,6 +82,9 @@ with st.expander("Interactive Bengaluru road map (optional; no bulk road downloa
             )
             if click_key != st.session_state.get("last_processed_map_click"):
                 st.session_state["last_processed_map_click"] = click_key
+                st.session_state["selected_map_point"] = [
+                    float(clicked["lat"]), float(clicked["lng"])
+                ]
                 try:
                     with st.spinner("Identifying the selected road in OpenStreetMap..."):
                         st.session_state["selected_road"] = lookup_clicked_road(
