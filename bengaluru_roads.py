@@ -5,6 +5,8 @@ air-quality measurement source and carries no pollution values.
 """
 from __future__ import annotations
 
+import math
+
 import requests
 
 OVERPASS_ENDPOINTS = (
@@ -67,9 +69,15 @@ def fetch_bengaluru_roads() -> dict:
             or "Unnamed road"
         )
         highway = tags.get("highway", "road")
+        longitudes = [point[0] for point in coordinates]
+        latitudes = [point[1] for point in coordinates]
         features.append(
             {
                 "type": "Feature",
+                "bbox": [
+                    min(longitudes), min(latitudes),
+                    max(longitudes), max(latitudes),
+                ],
                 "id": f"osm-way-{element['id']}",
                 "geometry": {"type": "LineString", "coordinates": coordinates},
                 "properties": {
@@ -124,10 +132,14 @@ def nearest_road_to_point(
         coords = feature.get("geometry", {}).get("coordinates", [])
         if len(coords) < 2:
             continue
-        min_lon = min(point[0] for point in coords)
-        max_lon = max(point[0] for point in coords)
-        min_lat = min(point[1] for point in coords)
-        max_lat = max(point[1] for point in coords)
+        bounds = feature.get("bbox")
+        if bounds and len(bounds) == 4:
+            min_lon, min_lat, max_lon, max_lat = bounds
+        else:
+            min_lon = min(point[0] for point in coords)
+            max_lon = max(point[0] for point in coords)
+            min_lat = min(point[1] for point in coords)
+            max_lat = max(point[1] for point in coords)
         if (
             longitude < min_lon - lon_margin
             or longitude > max_lon + lon_margin
