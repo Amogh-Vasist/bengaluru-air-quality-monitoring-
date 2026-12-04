@@ -59,5 +59,27 @@ class KSPCBDataTests(unittest.TestCase):
         self.assertEqual(parsed.iloc[0]["value"], 61.0)
 
 
+    def test_empty_government_response_builds_all_eleven_unavailable_rows(self):
+        from kspcb_data import build_station_table, empty_observations
+
+        table = build_station_table(empty_observations())
+        self.assertEqual(len(table), 11)
+        self.assertTrue(
+            (table["Latest government observation (IST)"] == "Unavailable").all()
+        )
+        self.assertTrue(table["PM2.5"].isna().all())
+        self.assertTrue(table["PM10"].isna().all())
+
+    def test_malformed_empty_frame_does_not_raise_keyerror(self):
+        import pandas as pd
+        from kspcb_data import build_station_table
+
+        table = build_station_table(pd.DataFrame())
+        self.assertEqual(len(table), 11)
+        self.assertTrue(
+            (table["Latest government observation (IST)"] == "Unavailable").all()
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
