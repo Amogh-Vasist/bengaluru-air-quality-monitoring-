@@ -70,13 +70,29 @@ def fetch_kspcb_observations(api_key):
         if not isinstance(records, list):
             return empty_observations(), "The government feed returned an invalid records format."
         return parse_government_records(records), "Government feed request completed."
-    except requests.RequestException as exc:
-        # Do not expose request URLs: they contain the API key.
+    except requests.Timeout:
+        return empty_observations(), "Government feed timed out (Timeout)."
+    except requests.ConnectionError:
+        return empty_observations(), "Government feed connection failed (ConnectionError)."
+    except requests.HTTPError as exc:
+        # Show only the status code; never expose request URLs containing the API key.
         status = getattr(getattr(exc, "response", None), "status_code", None)
-        detail = f"Government feed request failed (HTTP {status})." if status else "Government feed request failed."
+        detail = (
+            f"Government feed returned HTTP {status}."
+            if status is not None
+            else "Government feed returned an HTTP error (HTTPError)."
+        )
         return empty_observations(), detail
-    except (ValueError, TypeError):
-        return empty_observations(), "The government feed returned invalid JSON."
+    except requests.RequestException as exc:
+        # Exception class is safe to display; the exception text may contain the API key.
+        return empty_observations(), (
+            f"Government feed request failed ({type(exc).__name__})."
+        )
+    except (ValueError, TypeError) as exc:
+        # Do not display raw exception text from a response.
+        return empty_observations(), (
+            f"Government feed response could not be parsed ({type(exc).__name__})."
+        )
 
 
 def _build_station_table_fallback(observations):
