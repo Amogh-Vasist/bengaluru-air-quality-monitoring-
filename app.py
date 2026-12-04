@@ -12,6 +12,7 @@ import requests
 import streamlit as st
 
 from kspcb_data import KSPCB_STATIONS, parse_government_records
+from cpcb_excel_data import inspect_cpcb_workbooks
 
 # Keep the dashboard compatible with a deployed copy of kspcb_data.py that
 # predates the empty-frame/table helpers.
@@ -121,7 +122,33 @@ def _build_station_table_fallback(observations):
 
 
 
-st.title("🚦 Bengaluru KSPCB CAAQMS Air Quality Monitor")
+st.title("🚦 Bengaluru Air Quality Monitor")
+
+st.subheader("November 2026 CPCB historical workbook audit")
+st.caption(
+    "Read-only inspection of the eight CPCB Excel workbooks stored in the "
+    "repository root. This step does not yet train the Phase-Shift model or "
+    "interpret pollutant columns; the workbook layouts must be verified first."
+)
+with st.spinner("Inspecting CPCB Excel workbooks..."):
+    workbook_inventory, workbook_previews, missing_workbooks = (
+        inspect_cpcb_workbooks(Path(__file__).resolve().parent)
+    )
+
+if not workbook_inventory.empty:
+    st.dataframe(workbook_inventory, use_container_width=True, hide_index=True)
+else:
+    st.info("No readable CPCB Excel workbooks were found in the repository root.")
+
+if missing_workbooks:
+    st.warning("Missing expected workbooks: " + ", ".join(missing_workbooks))
+
+for (station_name, sheet_name), preview in workbook_previews.items():
+    with st.expander(f"{station_name} — {sheet_name} (first 12 rows, raw layout)"):
+        st.dataframe(preview, use_container_width=True, hide_index=True)
+
+st.divider()
+
 st.markdown(
     "**Data policy:** Government-recorded observations from exactly 11 "
     "KSPCB-operated Bengaluru CAAQMS stations. CPCB-operated stations, "
