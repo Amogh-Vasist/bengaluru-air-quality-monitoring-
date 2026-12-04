@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from bengaluru_roads import (
+    BENGALURU_OVERPASS_AREA_ID,
     OVERPASS_QUERIES,
     fetch_bengaluru_roads,
     nearest_road_to_point,
@@ -81,9 +82,11 @@ class OverpassBoundaryQueryTests(unittest.TestCase):
         response.json.return_value = {"elements": elements}
         return response
 
-    def test_primary_query_uses_known_bengaluru_relation(self):
-        self.assertIn("rel(7902476)", OVERPASS_QUERIES[0])
-        self.assertNotIn('["admin_level"="8"]', OVERPASS_QUERIES[0])
+    def test_primary_query_uses_direct_area_id(self):
+        self.assertEqual(BENGALURU_OVERPASS_AREA_ID, 3_607_902_476)
+        self.assertIn("area:3607902476", OVERPASS_QUERIES[0])
+        self.assertNotIn("map_to_area", OVERPASS_QUERIES[0])
+        self.assertIn("rel(7902476)", OVERPASS_QUERIES[1])
 
     @patch("bengaluru_roads.requests.post")
     def test_empty_primary_result_falls_back_to_next_endpoint(self, post):
@@ -106,13 +109,13 @@ class OverpassBoundaryQueryTests(unittest.TestCase):
         self.assertEqual(len(result["features"]), 1)
         self.assertEqual(result["features"][0]["properties"]["road_name"], "Test Road")
         self.assertEqual(post.call_count, 2)
-        self.assertIn("rel(7902476)", post.call_args_list[0].kwargs["data"]["data"])
+        self.assertIn("area:3607902476", post.call_args_list[0].kwargs["data"]["data"])
 
     @patch("bengaluru_roads.requests.post")
     def test_all_empty_results_raise_clear_error(self, post):
         post.return_value = self.response([])
 
-        with self.assertRaisesRegex(RuntimeError, "relation 7902476"):
+        with self.assertRaisesRegex(RuntimeError, "area 3607902476"):
             fetch_bengaluru_roads()
 
 

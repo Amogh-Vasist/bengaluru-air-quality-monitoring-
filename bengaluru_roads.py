@@ -14,11 +14,19 @@ OVERPASS_ENDPOINTS = (
     "https://overpass.kumi.systems/api/interpreter",
 )
 
-# OSM relation 7902476 is the Bengaluru administrative boundary. Its current
-# OSM tagging uses admin_level=7, not the previously assumed admin_level=8.
-# Query the relation directly first so a similarly named district/ward cannot
-# accidentally become the road-map boundary.
+# Relation 7902476 is Bengaluru's mapped boundary. Overpass assigns area IDs
+# by adding 3,600,000,000 to the OSM relation ID. Query that area directly:
+# this avoids depending on map_to_area conversion during every app load.
+BENGALURU_OSM_RELATION_ID = 7902476
+BENGALURU_OVERPASS_AREA_ID = 3_607_902_476
+
 OVERPASS_QUERIES = (
+    f"""
+    [out:json][timeout:180];
+    way["highway"](area:{BENGALURU_OVERPASS_AREA_ID});
+    out tags geom;
+    """,
+    # Fallback if the generated Overpass area is temporarily unavailable.
     """
     [out:json][timeout:180];
     rel(7902476);
@@ -26,8 +34,7 @@ OVERPASS_QUERIES = (
     way["highway"](area.city);
     out tags geom;
     """,
-    # Compatibility fallback for mirrors where relation-to-area conversion
-    # is temporarily unavailable. Do not constrain admin_level here.
+    # Last-resort name lookup, without assuming a specific admin_level.
     """
     [out:json][timeout:180];
     area["name"~"^(Bengaluru|Bangalore|Bruhat Bengaluru Mahanagara Palike)$"]
@@ -36,7 +43,6 @@ OVERPASS_QUERIES = (
     out tags geom;
     """,
 )
-
 
 def _features_from_overpass(payload: dict) -> list[dict]:
     """Convert Overpass highway ways into GeoJSON line features."""
@@ -119,7 +125,7 @@ def fetch_bengaluru_roads() -> dict:
 
     raise RuntimeError(
         "OpenStreetMap did not return road ways for the Bengaluru boundary "
-        "(OSM relation 7902476, with a name-based fallback). "
+        "(OSM relation 7902476 / area 3607902476, with fallbacks). "
         + " | ".join(errors)
     )
 
