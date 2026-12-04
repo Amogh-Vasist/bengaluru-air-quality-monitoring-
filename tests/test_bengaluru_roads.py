@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from bengaluru_roads import (
     BENGALURU_OVERPASS_AREA_ID,
     OVERPASS_QUERIES,
+    _queries,
     fetch_bengaluru_roads,
     nearest_road_to_point,
 )
@@ -87,6 +88,8 @@ class OverpassBoundaryQueryTests(unittest.TestCase):
         self.assertIn("area:3607902476", OVERPASS_QUERIES[0])
         self.assertNotIn("map_to_area", OVERPASS_QUERIES[0])
         self.assertIn("rel(7902476)", OVERPASS_QUERIES[1])
+        self.assertIn("primary|secondary|tertiary", OVERPASS_QUERIES[0])
+        self.assertNotIn('["highway"~', _queries(include_local_roads=True)[0])
 
     @patch("bengaluru_roads.requests.post")
     def test_empty_primary_result_falls_back_to_next_endpoint(self, post):
@@ -109,6 +112,7 @@ class OverpassBoundaryQueryTests(unittest.TestCase):
         self.assertEqual(len(result["features"]), 1)
         self.assertEqual(result["features"][0]["properties"]["road_name"], "Test Road")
         self.assertEqual(post.call_count, 2)
+        self.assertEqual(post.call_args_list[0].kwargs["timeout"], (5, 15))
         self.assertIn("area:3607902476", post.call_args_list[0].kwargs["data"]["data"])
 
     @patch("bengaluru_roads.requests.post")
