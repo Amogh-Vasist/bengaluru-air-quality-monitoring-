@@ -143,6 +143,10 @@ if road_data:
             if nearest:
                 st.session_state["selected_road"] = nearest["feature"]
                 st.session_state["selected_road_distance_m"] = nearest["distance_m"]
+                # Re-render the map with the selected road highlighted. The
+                # processed-click key prevents a rerun loop if last_clicked
+                # remains in the component payload.
+                st.rerun()
             else:
                 st.info(
                     "No mapped road was found within 45 metres of that click. "
