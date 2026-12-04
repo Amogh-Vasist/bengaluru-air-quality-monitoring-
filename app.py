@@ -131,20 +131,23 @@ if road_data:
     )
     clicked = map_result.get("last_clicked") if map_result else None
     if clicked and clicked.get("lat") is not None and clicked.get("lng") is not None:
-        nearest = nearest_road_to_point(
-            road_data,
-            latitude=float(clicked["lat"]),
-            longitude=float(clicked["lng"]),
-            max_distance_m=45.0,
-        )
-        if nearest:
-            st.session_state["selected_road"] = nearest["feature"]
-            st.session_state["selected_road_distance_m"] = nearest["distance_m"]
-        else:
-            st.info(
-                "No mapped road was found within 45 metres of that click. "
-                "Click directly on or closer to a road line."
+        click_key = (round(float(clicked["lat"]), 6), round(float(clicked["lng"]), 6))
+        if click_key != st.session_state.get("last_processed_map_click"):
+            st.session_state["last_processed_map_click"] = click_key
+            nearest = nearest_road_to_point(
+                road_data,
+                latitude=float(clicked["lat"]),
+                longitude=float(clicked["lng"]),
+                max_distance_m=45.0,
             )
+            if nearest:
+                st.session_state["selected_road"] = nearest["feature"]
+                st.session_state["selected_road_distance_m"] = nearest["distance_m"]
+            else:
+                st.info(
+                    "No mapped road was found within 45 metres of that click. "
+                    "Click directly on or closer to a road line."
+                )
 
     selected_road = st.session_state.get("selected_road")
     st.subheader("Selected road")
