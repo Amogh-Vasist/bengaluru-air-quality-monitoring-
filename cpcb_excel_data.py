@@ -1,12 +1,8 @@
-"""Read-only inspection helpers for the CPCB historical Excel workbooks.
-
-This module deliberately audits workbook structure before assigning pollutant
-columns or feeding observations to a forecasting model. It never imputes data.
-"""
+"""Load and audit the CPCB station workbooks without imputing observations."""
 from pathlib import Path
+import re
 
 import pandas as pd
-
 
 EXPECTED_STATION_FILES = {
     "Bapuji Nagar": "Bapuji Nagar.xlsx",
@@ -19,55 +15,199 @@ EXPECTED_STATION_FILES = {
     "Silk Board": "Silk Board.xlsx",
 }
 
+POLLUTANT_ALIASES = {
+    "PM2.5": {"pm25", "pm2 5", "pm 2 5", "pm2 5 ug m3", "pm25 ug m3"},
+    "PM10": {"pm10", "pm 10", "pm10 ug m3"},
+}
+DATE_ALIASES = {"date", "datetime", "date time", "timestamp", "to date", "end time"}
+TIME_ALIASES = {"time", "hour"}
 
-def inspect_cpcb_workbooks(root=None):
-    """Return workbook inventory, sheet previews, and missing-file names.
 
-    Previews are read without assuming that the first row is the header.
-    This makes the function useful for CPCB exports with title/metadata rows.
-    """
+def _normalise(value):
+    value = str(value).strip().lower()
+    value = value.replace("µ", "u").replace("μ", "u")
+    value = re.sub(r"[^a-z0-9.]+", " ", value)
+    return " ".join(value.split())
+
+
+def _find_header(raw):
+    """Find a row containing a timestamp field and at least one PM column."""
+    for row_index in range(min(len(raw), 50)):
+        values = [_normalise(v) for v in raw.iloc[row_index].tolist()]
+        has_date = any(v in DATE_ALIASES for v in values)
+        has_pm = any(
+            v in aliases
+            for v in values
+            for aliases in POLLUTANT_ALIASES.values()
+        )
+        if has_date and has_pm:
+            return row_index, values
+    return None, None
+
+
+def _column_for(values, aliases):
+    for index, value in enumerate(values):
+        if value in aliases:
+            return index
+    return None
+
+
+def _parse_sheet(raw, station):
+    header_row, header_values = _find_header(raw)
+    if header_row is None:
+        return None, "No recognised date/PM2.5/PM10 header row"
+
+    data = raw.iloc[header_row + 1:].copy()
+    data.columns = [
+        str(v).strip() if pd.notna(v) else f"unnamed_{i}"
+        for i, v in enumerate(raw.iloc[header_row].tolist())
+    ]
+    # Resolve positions by the normalized header row to tolerate duplicate labels.
+    date_pos = _column_for(header_values, DATE_ALIASES)
+    time_pos = _column_for(header_values, TIME_ALIASES)
+    if date_pos is None:
+        return None, "No date/time column"
+
+    date_values = data.iloc[:, date_pos].astype(str).str.strip()
+    if time_pos is not None and header_values[date_pos] not in {"datetime", "date time", "timestamp"}:
+        date_values = date_values + " " + data.iloc[:, time_pos].astype(str).str.strip()
+    timestamps = pd.to_datetime(date_values, dayfirst=True, errors="coerce")
+
+    pieces = []
+    for pollutant, aliases in POLLUTANT_ALIASES.items():
+        pos = _column_for(header_values, aliases)
+        if pos is None:
+            continue
+        values = pd.to_numeric(data.iloc[:, pos], errors="coerce")
+        part = pd.DataFrame({
+            "station": station,
+            "timestamp": timestamps,
+            "pollutant": pollutant,
+            "value": values,
+        }).dropna(subset=["timestamp", "value"])
+        part = part[part["value"] >= 0]
+        if not part.empty:
+            pieces.append(part)
+
+    if not pieces:
+        return None, "Header found, but no numeric PM observations parsed"
+    return pd.concat(pieces, ignore_index=True), "Parsed measured PM observations"
+
+
+def load_cpcb_observations(root=None):
+    """Load recognised hourly PM observations and return data plus file audit."""
     root = Path(root) if root is not None else Path(__file__).resolve().parent
-    inventory = []
-    previews = {}
-    missing = []
+    observations, audit, previews = [], [], {}
 
     for station, filename in EXPECTED_STATION_FILES.items():
         path = root / filename
         if not path.is_file():
-            missing.append(filename)
+            audit.append({"Station": station, "Workbook": filename, "Status": "Missing"})
             continue
-
         try:
-            workbook = pd.ExcelFile(path, engine="openpyxl")
-            for sheet_name in workbook.sheet_names:
-                preview = pd.read_excel(
-                    workbook,
-                    sheet_name=sheet_name,
-                    header=None,
-                    nrows=12,
-                    dtype=object,
-                )
-                previews[(station, sheet_name)] = preview
-                inventory.append(
-                    {
-                        "Station": station,
-                        "File": filename,
-                        "Worksheet": sheet_name,
-                        "Preview rows": len(preview),
-                        "Preview columns": preview.shape[1],
-                        "Status": "Readable",
-                    }
-                )
-        except Exception as exc:
-            inventory.append(
-                {
+            book = pd.ExcelFile(path, engine="openpyxl")
+            station_parts = []
+            preview_added = False
+            messages = []
+            for sheet in book.sheet_names:
+                raw = pd.read_excel(book, sheet_name=sheet, header=None, dtype=object)
+                if not preview_added:
+                    previews[(station, sheet)] = raw.head(12)
+                    preview_added = True
+                parsed, status = _parse_sheet(raw, station)
+                if parsed is not None:
+                    station_parts.append(parsed)
+                    messages.append(f"{sheet}: {len(parsed)} pollutant rows")
+                else:
+                    messages.append(f"{sheet}: {status}")
+            if station_parts:
+                station_data = pd.concat(station_parts, ignore_index=True)
+                observations.append(station_data)
+                audit.append({
                     "Station": station,
-                    "File": filename,
-                    "Worksheet": "—",
-                    "Preview rows": 0,
-                    "Preview columns": 0,
-                    "Status": f"Read error: {type(exc).__name__}",
-                }
-            )
+                    "Workbook": filename,
+                    "Status": "Parsed",
+                    "Rows": len(station_data),
+                    "Latest observation (IST)": station_data["timestamp"].max().strftime("%d %b %Y %H:%M"),
+                    "Details": "; ".join(messages),
+                })
+            else:
+                audit.append({
+                    "Station": station,
+                    "Workbook": filename,
+                    "Status": "Readable; layout not recognised",
+                    "Rows": 0,
+                    "Latest observation (IST)": "—",
+                    "Details": "; ".join(messages),
+                })
+        except Exception as exc:
+            audit.append({
+                "Station": station,
+                "Workbook": filename,
+                "Status": f"Read error: {type(exc).__name__}",
+                "Rows": 0,
+                "Latest observation (IST)": "—",
+                "Details": "Workbook could not be parsed",
+            })
 
-    return pd.DataFrame(inventory), previews, missing
+    combined = (
+        pd.concat(observations, ignore_index=True)
+        if observations else
+        pd.DataFrame(columns=["station", "timestamp", "pollutant", "value"])
+    )
+    if not combined.empty:
+        combined = (
+            combined.drop_duplicates(["station", "timestamp", "pollutant"], keep="last")
+            .sort_values(["station", "timestamp", "pollutant"])
+            .reset_index(drop=True)
+        )
+    return combined, pd.DataFrame(audit), previews
+
+
+def _sub_index(value, pollutant):
+    if pollutant == "PM2.5":
+        bands = [(0, 30, 0, 50), (30, 60, 50, 100), (60, 90, 100, 200),
+                 (90, 120, 200, 300), (120, 250, 300, 400), (250, 500, 400, 500)]
+    else:
+        bands = [(0, 50, 0, 50), (50, 100, 50, 100), (100, 250, 100, 200),
+                 (250, 350, 200, 300), (350, 430, 300, 400), (430, 600, 400, 500)]
+    for low, high, index_low, index_high in bands:
+        if low <= value <= high:
+            return index_low + (index_high - index_low) * (value - low) / (high - low)
+    return 500.0 if value > bands[-1][1] else 0.0
+
+
+def build_station_summary(observations):
+    """Build station summary and a PM-only indicative 24-hour index.
+
+    Each pollutant's 24-hour mean requires at least 16 hourly observations.
+    This is explicitly not the complete CPCB AQI, which needs additional
+    pollutant coverage and the official validity rules.
+    """
+    rows = []
+    for station in EXPECTED_STATION_FILES:
+        subset = observations[observations["station"] == station]
+        row = {"Station": station, "Latest observation (IST)": "Unavailable",
+               "PM2.5 24h mean (µg/m³)": None, "PM10 24h mean (µg/m³)": None,
+               "PM-only indicative AQI": None, "AQI category": "Unavailable"}
+        if not subset.empty:
+            latest = subset["timestamp"].max()
+            row["Latest observation (IST)"] = latest.strftime("%d %b %Y %H:%M")
+            window = subset[subset["timestamp"] > latest - pd.Timedelta(hours=24)]
+            indices = []
+            for pollutant in ("PM2.5", "PM10"):
+                values = window.loc[window["pollutant"] == pollutant, "value"].dropna()
+                if len(values) >= 16:
+                    mean_value = float(values.mean())
+                    row[f"{pollutant} 24h mean (µg/m³)"] = round(mean_value, 1)
+                    indices.append(_sub_index(mean_value, pollutant))
+            if indices:
+                aqi = int(round(max(indices)))
+                row["PM-only indicative AQI"] = aqi
+                row["AQI category"] = (
+                    "Good" if aqi <= 50 else "Satisfactory" if aqi <= 100 else
+                    "Moderate" if aqi <= 200 else "Poor" if aqi <= 300 else
+                    "Very Poor" if aqi <= 400 else "Severe"
+                )
+        rows.append(row)
+    return pd.DataFrame(rows)
