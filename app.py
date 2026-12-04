@@ -5,7 +5,7 @@ import folium
 import streamlit as st
 from streamlit_folium import st_folium
 
-from bengaluru_roads import fetch_bengaluru_roads
+from bengaluru_roads import fetch_bengaluru_roads, nearest_road_to_point
 from cpcb_excel_data import (
     EXPECTED_STATION_FILES,
     build_station_summary,
@@ -111,12 +111,68 @@ if road_data:
     roads_layer.add_to(road_map)
     folium.LayerControl(collapsed=True).add_to(road_map)
 
-    st_folium(
+    selected_road = st.session_state.get("selected_road")
+    if selected_road:
+        folium.GeoJson(
+            {"type": "FeatureCollection", "features": [selected_road]},
+            name="Selected road",
+            style_function=lambda feature: {
+                "color": "#e11d48", "weight": 6, "opacity": 1.0
+            },
+            tooltip="Currently selected road",
+        ).add_to(road_map)
+
+    map_result = st_folium(
         road_map,
         height=680,
         use_container_width=True,
         key="bengaluru_interactive_roads",
+        returned_objects=["last_clicked", "zoom", "center"],
     )
+    clicked = map_result.get("last_clicked") if map_result else None
+    if clicked and clicked.get("lat") is not None and clicked.get("lng") is not None:
+        nearest = nearest_road_to_point(
+            road_data,
+            latitude=float(clicked["lat"]),
+            longitude=float(clicked["lng"]),
+            max_distance_m=45.0,
+        )
+        if nearest:
+            st.session_state["selected_road"] = nearest["feature"]
+            st.session_state["selected_road_distance_m"] = nearest["distance_m"]
+        else:
+            st.info(
+                "No mapped road was found within 45 metres of that click. "
+                "Click directly on or closer to a road line."
+            )
+
+    selected_road = st.session_state.get("selected_road")
+    st.subheader("Selected road")
+    if selected_road:
+        props = selected_road.get("properties", {})
+        left, right = st.columns([3, 1])
+        with left:
+            st.markdown(f"**{props.get('road_name', 'Unnamed road')}**")
+            st.write(f"Road class: {props.get('road_type', 'Not tagged')}")
+            st.write(f"Reference: {props.get('road_ref', 'Not tagged')}")
+            st.write(f"OpenStreetMap way ID: {props.get('osm_id', 'Unavailable')}")
+            distance = st.session_state.get("selected_road_distance_m")
+            if distance is not None:
+                st.caption(f"Nearest mapped road segment: {distance:.1f} m from click")
+        with right:
+            if st.button("Clear road selection", use_container_width=True):
+                st.session_state.pop("selected_road", None)
+                st.session_state.pop("selected_road_distance_m", None)
+                st.rerun()
+        st.info(
+            "Road-specific prediction is not available yet. This panel will "
+            "display validated PM2.5/PM10 forecasts after the AI layer is "
+            "trained and evaluated. No pollution value is inferred from road "
+            "geometry or substituted from a nearby station."
+        )
+    else:
+        st.info("Click a road on the map to populate this road-specific panel.")
+
     st.caption(
         "Map data © OpenStreetMap contributors, available under the "
         "[Open Database License (ODbL)](https://www.openstreetmap.org/copyright)."
