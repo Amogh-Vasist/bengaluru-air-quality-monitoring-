@@ -14,39 +14,32 @@ OVERPASS_ENDPOINTS = (
     "https://overpass.kumi.systems/api/interpreter",
 )
 
-OVERPASS_QUERY = """
-[out:json][timeout:180];
-area["name"~"^(Bengaluru|Bangalore|Bruhat Bengaluru Mahanagara Palike)$"]
-     ["boundary"="administrative"]["admin_level"="8"]->.city;
-way["highway"](area.city);
-out tags geom;
-"""
+# OSM relation 7902476 is the Bengaluru administrative boundary. Its current
+# OSM tagging uses admin_level=7, not the previously assumed admin_level=8.
+# Query the relation directly first so a similarly named district/ward cannot
+# accidentally become the road-map boundary.
+OVERPASS_QUERIES = (
+    """
+    [out:json][timeout:180];
+    rel(7902476);
+    map_to_area->.city;
+    way["highway"](area.city);
+    out tags geom;
+    """,
+    # Compatibility fallback for mirrors where relation-to-area conversion
+    # is temporarily unavailable. Do not constrain admin_level here.
+    """
+    [out:json][timeout:180];
+    area["name"~"^(Bengaluru|Bangalore|Bruhat Bengaluru Mahanagara Palike)$"]
+         ["boundary"="administrative"]->.city;
+    way["highway"](area.city);
+    out tags geom;
+    """,
+)
 
 
-def fetch_bengaluru_roads() -> dict:
-    """Return road ways as a GeoJSON FeatureCollection."""
-    errors = []
-    payload = None
-    for endpoint in OVERPASS_ENDPOINTS:
-        try:
-            response = requests.post(
-                endpoint,
-                data={"data": OVERPASS_QUERY},
-                headers={"User-Agent": "BengaluruAirQualityMonitor/1.0"},
-                timeout=(20, 240),
-            )
-            response.raise_for_status()
-            payload = response.json()
-            break
-        except (requests.RequestException, ValueError) as exc:
-            errors.append(f"{endpoint}: {exc}")
-
-    if payload is None:
-        raise RuntimeError(
-            "Could not retrieve the Bengaluru road network from OpenStreetMap "
-            "Overpass services. " + " | ".join(errors)
-        )
-
+def _features_from_overpass(payload: dict) -> list[dict]:
+    """Convert Overpass highway ways into GeoJSON line features."""
     features = []
     seen_ids = set()
     for element in payload.get("elements", []):
@@ -90,14 +83,45 @@ def fetch_bengaluru_roads() -> dict:
             }
         )
         seen_ids.add(element["id"])
+    return features
 
-    if not features:
-        raise RuntimeError(
-            "OpenStreetMap returned no road ways for the Bengaluru boundary. "
-            "The boundary query may need adjustment."
-        )
 
-    return {"type": "FeatureCollection", "features": features}
+def fetch_bengaluru_roads() -> dict:
+    """Return road ways as a GeoJSON FeatureCollection.
+
+    Try the known Bengaluru relation first, then a name-based compatibility
+    query. A valid but empty Overpass response is not treated as a successful
+    load; the next query/endpoint is attempted.
+    """
+    errors = []
+    for query_index, query in enumerate(OVERPASS_QUERIES, start=1):
+        for endpoint in OVERPASS_ENDPOINTS:
+            try:
+                response = requests.post(
+                    endpoint,
+                    data={"data": query},
+                    headers={"User-Agent": "BengaluruAirQualityMonitor/1.0"},
+                    timeout=(20, 240),
+                )
+                response.raise_for_status()
+                payload = response.json()
+                features = _features_from_overpass(payload)
+                if features:
+                    return {"type": "FeatureCollection", "features": features}
+                errors.append(
+                    f"{endpoint} (boundary query {query_index}): "
+                    "the query returned no highway ways"
+                )
+            except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+                errors.append(
+                    f"{endpoint} (boundary query {query_index}): {exc}"
+                )
+
+    raise RuntimeError(
+        "OpenStreetMap did not return road ways for the Bengaluru boundary "
+        "(OSM relation 7902476, with a name-based fallback). "
+        + " | ".join(errors)
+    )
 
 
 def _point_segment_distance_m(lat: float, lon: float, a: list, b: list) -> float:
