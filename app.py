@@ -27,6 +27,13 @@ DATA_GOV_URL = (
 REQUEST_TIMEOUT = 25
 
 
+def empty_observations():
+    """Return an empty frame with the schema used by the dashboard."""
+    return pd.DataFrame(
+        columns=["station", "pollutant", "value", "timestamp", "raw_station"]
+    )
+
+
 def get_data_gov_api_key():
     """Read the API key from Streamlit secrets or the environment."""
     try:
@@ -42,7 +49,7 @@ def get_data_gov_api_key():
 def fetch_kspcb_observations(api_key):
     """Fetch government observations, then strictly filter to KSPCB's 11 sites."""
     if not api_key:
-        return pd.DataFrame(), "DATA_GOV_API_KEY is not configured."
+        return empty_observations(), "DATA_GOV_API_KEY is not configured."
 
     params = {
         "api-key": api_key,
@@ -63,27 +70,27 @@ def fetch_kspcb_observations(api_key):
         payload = response.json()
 
         if not isinstance(payload, dict):
-            return pd.DataFrame(), "Government API returned an unexpected response."
+            return empty_observations(), "Government API returned an unexpected response."
 
         records = payload.get("records", [])
         if not records:
-            return pd.DataFrame(), "The government API returned no Bengaluru records."
+            return empty_observations(), "The government API returned no Bengaluru records."
 
         observations = parse_government_records(records)
         if observations.empty:
-            return observations, (
+            return empty_observations(), (
                 "The API responded, but none of its records matched the "
                 "11-station KSPCB allowlist."
             )
         return observations, "Government API response received."
 
     except requests.exceptions.Timeout:
-        return pd.DataFrame(), (
+        return empty_observations(), (
             "Connection to the government API timed out. No substitute "
             "pollution data is being displayed."
         )
     except requests.exceptions.ConnectionError:
-        return pd.DataFrame(), (
+        return empty_observations(), (
             "Could not connect to api.data.gov.in. This does not establish "
             "that the API key is invalid. No substitute pollution data is "
             "being displayed."
@@ -91,32 +98,41 @@ def fetch_kspcb_observations(api_key):
     except requests.exceptions.HTTPError as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         if status is not None:
-            return pd.DataFrame(), (
+            return empty_observations(), (
                 f"The government API returned HTTP {status}. Check the "
                 "resource availability and API-key permissions."
             )
-        return pd.DataFrame(), "The government API returned an HTTP error."
+        return empty_observations(), "The government API returned an HTTP error."
     except (ValueError, TypeError, KeyError):
-        return pd.DataFrame(), (
+        return empty_observations(), (
             "The government API response could not be parsed. "
             "No substitute pollution data is being displayed."
         )
     except requests.exceptions.RequestException as exc:
-        return pd.DataFrame(), (
+        return empty_observations(), (
             f"Government API request failed ({type(exc).__name__}). "
             "Sensitive request details are hidden."
         )
 
 
 def build_station_table(observations):
-    """Return one row per KSPCB station, including explicit missing states."""
+    """Return all 11 KSPCB stations, safely handling empty/unavailable feeds."""
+    expected_columns = {"station", "pollutant", "value", "timestamp"}
+    if observations is None or observations.empty:
+        observations = empty_observations()
+    elif not expected_columns.issubset(observations.columns):
+        # Treat malformed/unknown schemas as unavailable rather than crashing
+        # or accidentally displaying values from an unverified source.
+        observations = empty_observations()
+
     rows = []
+    pollutants = ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3")
     for station in KSPCB_STATIONS:
         subset = observations[observations["station"] == station]
         row = {"KSPCB CAAQMS station": station}
         if subset.empty:
             row["Latest government observation (IST)"] = "Unavailable"
-            for pollutant in ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3"):
+            for pollutant in pollutants:
                 row[pollutant] = None
         else:
             latest_timestamp = subset["timestamp"].max()
@@ -126,7 +142,7 @@ def build_station_table(observations):
                 else "Timestamp not supplied"
             )
             latest_by_pollutant = subset.set_index("pollutant")["value"].to_dict()
-            for pollutant in ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3"):
+            for pollutant in pollutants:
                 row[pollutant] = latest_by_pollutant.get(pollutant)
         rows.append(row)
     return pd.DataFrame(rows)
