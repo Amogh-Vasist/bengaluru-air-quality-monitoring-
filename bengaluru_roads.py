@@ -67,16 +67,20 @@ def identify_road_at_point(latitude: float, longitude: float) -> dict:
         "footway", "cycleway", "service", "living_street",
     )
     road_name = next((address.get(key) for key in road_keys if address.get(key)), None)
-    road_name = road_name or payload.get("name")
+    category = payload.get("category", payload.get("class", ""))
+    feature_type = payload.get("type", "")
+    if not road_name and category == "highway":
+        road_name = payload.get("name")
+    is_road = bool(road_name)
 
     return {
         "road_name": road_name or "No named road identified at this point",
-        "is_road": bool(road_name),
+        "is_road": is_road,
         "display_name": payload.get("display_name", ""),
         "osm_type": payload.get("osm_type", ""),
         "osm_id": str(payload.get("osm_id", "")),
-        "category": payload.get("category", ""),
-        "feature_type": payload.get("type", ""),
+        "category": category,
+        "feature_type": feature_type,
         "latitude": latitude,
         "longitude": longitude,
     }
