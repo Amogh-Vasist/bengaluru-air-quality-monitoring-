@@ -11,12 +11,19 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from kspcb_data import (
-    KSPCB_STATIONS,
-    build_station_table,
-    empty_observations,
-    parse_government_records,
-)
+from kspcb_data import KSPCB_STATIONS, parse_government_records
+
+# Keep the dashboard compatible with a deployed copy of kspcb_data.py that
+# predates the empty-frame/table helpers.
+try:
+    from kspcb_data import empty_observations, build_station_table
+except ImportError:
+    def empty_observations():
+        return pd.DataFrame(
+            columns=["station", "pollutant", "value", "timestamp", "raw_station"]
+        )
+
+    build_station_table = None
 
 
 st.set_page_config(
@@ -32,6 +39,70 @@ DATA_GOV_URL = (
 REQUEST_TIMEOUT = 25
 
 
+def get_data_gov_api_key():
+    """Read the data.gov.in key from Streamlit secrets or environment."""
+    try:
+        secret_value = st.secrets.get("DATA_GOV_API_KEY", "")
+    except Exception:
+        secret_value = ""
+    return str(secret_value or os.getenv("DATA_GOV_API_KEY", "")).strip()
+
+
+def fetch_kspcb_observations(api_key):
+    """Fetch official government records; never substitute estimated data."""
+    if not api_key:
+        return empty_observations(), "DATA_GOV_API_KEY is not configured."
+
+    params = {
+        "api-key": api_key,
+        "format": "json",
+        "limit": 1000,
+        "filters[state]": "Karnataka",
+        "filters[city]": "Bengaluru",
+    }
+    try:
+        response = requests.get(
+            DATA_GOV_URL, params=params, timeout=REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        payload = response.json()
+        records = payload.get("records", []) if isinstance(payload, dict) else []
+        if not isinstance(records, list):
+            return empty_observations(), "The government feed returned an invalid records format."
+        return parse_government_records(records), "Government feed request completed."
+    except requests.RequestException as exc:
+        # Do not expose request URLs: they contain the API key.
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        detail = f"Government feed request failed (HTTP {status})." if status else "Government feed request failed."
+        return empty_observations(), detail
+    except (ValueError, TypeError):
+        return empty_observations(), "The government feed returned invalid JSON."
+
+
+def _build_station_table_fallback(observations):
+    """Build the fixed 11-station display if older deployed modules lack helpers."""
+    expected = {"station", "pollutant", "value", "timestamp"}
+    if observations is None or observations.empty or not expected.issubset(observations.columns):
+        observations = empty_observations()
+    pollutants = ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3")
+    rows = []
+    for station in KSPCB_STATIONS:
+        subset = observations[observations["station"] == station]
+        row = {"KSPCB CAAQMS station": station}
+        latest = subset["timestamp"].max() if not subset.empty else pd.NaT
+        row["Latest government observation (IST)"] = (
+            latest.strftime("%d %b %Y, %H:%M")
+            if pd.notna(latest) else
+            ("Timestamp not supplied" if not subset.empty else "Unavailable")
+        )
+        values = subset.set_index("pollutant")["value"].to_dict() if not subset.empty else {}
+        row.update({pollutant: values.get(pollutant) for pollutant in pollutants})
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+
+
 
 
 st.title("🚦 Bengaluru KSPCB CAAQMS Air Quality Monitor")
@@ -45,7 +116,11 @@ api_key = get_data_gov_api_key()
 with st.spinner("Retrieving KSPCB station observations from the government feed..."):
     observations, feed_status = fetch_kspcb_observations(api_key)
 
-station_table = build_station_table(observations)
+station_table = (
+    build_station_table(observations)
+    if build_station_table is not None
+    else _build_station_table_fallback(observations)
+)
 stations_with_data = (
     observations["station"].nunique() if not observations.empty else 0
 )
