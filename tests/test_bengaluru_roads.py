@@ -61,7 +61,7 @@ class OverpassBoundaryQueryTests(unittest.TestCase):
         self.assertNotIn("map_to_area", OVERPASS_QUERIES[0])
         self.assertIn("rel(7902476)", OVERPASS_QUERIES[1])
         self.assertIn("primary|secondary|tertiary", OVERPASS_QUERIES[0])
-        self.assertNotIn('[ "highway"~', _queries(include_local_roads=True)[0])
+        self.assertNotIn('["highway"~', _queries(include_local_roads=True)[0])
 
     @patch("bengaluru_roads.requests.post")
     def test_empty_primary_result_falls_back_to_next_endpoint(self, post):
