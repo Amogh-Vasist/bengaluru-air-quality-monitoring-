@@ -45,6 +45,6 @@ The current app therefore continues to label its PM-only indicator as indicative
 
 ## Tests
 
-`python -m unittest tests.test_cpcb_aqi -v`
+`python -m unittest discover -s tests -p 'test_cpcb_aqi.py' -v`
 
 Tests cover all eight pollutant breakpoints, interpolation, invalid concentrations, the 16-hour threshold, the three-pollutant/PM composite requirement, maximum-sub-index selection, the O3 high-concentration exception, and 8-hour windows for CO/O3.
