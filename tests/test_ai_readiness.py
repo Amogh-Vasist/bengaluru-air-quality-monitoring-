@@ -1,7 +1,10 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import pandas as pd
 
+from cpcb_excel_data import load_cpcb_observations
 from data_quality import build_observation_quality_report
 from station_metadata import (
     STATION_REGISTRY,
@@ -47,6 +50,41 @@ class ObservationQualityTests(unittest.TestCase):
     def test_rejects_missing_columns(self):
         with self.assertRaisesRegex(ValueError, "missing required columns"):
             build_observation_quality_report(pd.DataFrame({"station": []}))
+
+
+class WorkbookParserTests(unittest.TestCase):
+    def test_real_excel_layout_parses_and_reports_conflicting_duplicates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workbook = Path(directory) / "Bapuji Nagar.xlsx"
+            pd.DataFrame([
+                ["Date", "PM2.5 (µg/m³)", "PM10 (µg/m³)"],
+                ["01/11/2026 00:00", 25, 40],
+                ["01/11/2026 00:00", 27, 42],
+                ["01/11/2026 01:00", 30, 45],
+            ]).to_excel(workbook, index=False, header=False)
+
+            observations, audit, _ = load_cpcb_observations(directory)
+
+        self.assertEqual(set(observations["pollutant"]), {"PM2.5", "PM10"})
+        self.assertEqual(len(observations), 4)
+        row = audit[audit["Station"] == "Bapuji Nagar"].iloc[0]
+        self.assertEqual(row["Duplicate rows removed from dashboard view"], 2)
+        self.assertEqual(row["Conflicting duplicate groups"], 2)
+
+    def test_negative_values_are_excluded_and_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workbook = Path(directory) / "Hebbal.xlsx"
+            pd.DataFrame([
+                ["Date", "PM2.5", "PM10"],
+                ["01/11/2026 00:00", -5, 20],
+                ["01/11/2026 01:00", 15, 25],
+            ]).to_excel(workbook, index=False, header=False)
+
+            observations, audit, _ = load_cpcb_observations(directory)
+
+        self.assertFalse((observations["value"] < 0).any())
+        details = audit.loc[audit["Station"] == "Hebbal", "Details"].iloc[0]
+        self.assertIn("negative=1", details)
 
 
 class StationMetadataTests(unittest.TestCase):
