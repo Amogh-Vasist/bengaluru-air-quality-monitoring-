@@ -71,6 +71,9 @@ def _evaluate_phase_shift_single_fold(
         value_semantics=manifest.get("value_semantics", ""),
         input_files=manifest.get("input_files", []),
     )
+    # Preserve the evidence trail in every emitted evaluation manifest.
+    if "metadata_evidence" in manifest:
+        verified_manifest["metadata_evidence"] = manifest["metadata_evidence"]
     frame = observations[list(REQUIRED_COLUMNS)].copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], errors="coerce")
     frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
