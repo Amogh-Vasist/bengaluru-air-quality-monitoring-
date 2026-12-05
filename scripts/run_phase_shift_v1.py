@@ -110,6 +110,7 @@ def save_evaluation_artifacts(result: dict, quality: pd.DataFrame, output_dir: P
         "training_end": result["training_end"].isoformat(),
         "test_start": result["test_start"].isoformat(),
         "models": result["models"],
+        "folds": result.get("folds", []),
         "note": "Offline held-out evaluation only; not a live forecasting artifact.",
     }
     (output_dir / "model_diagnostics.json").write_text(
@@ -136,6 +137,7 @@ def main(argv=None, *, project_root: Path | None = None) -> int:
     )
     parser.add_argument("--horizons", type=parse_horizons, default=(1, 6, 24))
     parser.add_argument("--test-fraction", type=float, default=0.2)
+    parser.add_argument("--fold-count", type=int, default=3)
     parser.add_argument("--min-train-timestamps", type=int, default=72)
     parser.add_argument("--max-lag-hours", type=int, default=6)
     parser.add_argument("--min-lag-pairs", type=int, default=24)
@@ -168,6 +170,7 @@ def main(argv=None, *, project_root: Path | None = None) -> int:
         manifest=manifest,
         horizons=args.horizons,
         test_fraction=args.test_fraction,
+        fold_count=args.fold_count,
         min_train_timestamps=args.min_train_timestamps,
         max_lag_hours=args.max_lag_hours,
         min_lag_pairs=args.min_lag_pairs,

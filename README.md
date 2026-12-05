@@ -80,7 +80,7 @@ The repository now contains:
 - `phase_shift_trainer.py`: an offline Phase-Shift V1 evaluation pipeline.
   It estimates empirical residual lags and ridge couplings on the training
   time block only, then compares persistence with spatial residual correction
-  on a later chronological test block. It only uses source residuals available
+  across three disjoint expanding-window chronological test folds by default. It only uses source residuals available
   by each forecast issue time.
 - `phase_shift.py`: shared lag, coupling, baseline and metric primitives.
 
