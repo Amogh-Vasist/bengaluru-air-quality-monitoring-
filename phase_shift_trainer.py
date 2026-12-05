@@ -370,7 +370,7 @@ def evaluate_phase_shift_v1(
         "manifest": verified_manifest,
         "metrics": metrics,
         "models": all_models,
-        "training_end": pd.Timestamp(fold_summaries[-1]["training_end"]),
+        "training_end": pd.Timestamp(fold_summaries[0]["training_end"]),
         "test_start": pd.Timestamp(fold_summaries[0]["test_start"]),
         "folds": fold_summaries,
         "status": "offline_evaluation_only_not_a_live_forecaster",
