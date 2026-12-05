@@ -134,6 +134,12 @@ class StationMetadataTests(unittest.TestCase):
         self.assertIn("BTM Layout", STATION_REGISTRY)
         self.assertEqual(len(build_station_metadata_audit()), 8)
 
+    def test_official_station_ids_and_operators_are_recorded(self):
+        self.assertEqual(STATION_REGISTRY["BTM Layout"]["official_station_id"], "site_162")
+        self.assertEqual(STATION_REGISTRY["BTM Layout"]["operator"], "CPCB")
+        self.assertEqual(STATION_REGISTRY["Bapuji Nagar"]["official_station_id"], "site_1553")
+        self.assertEqual(STATION_REGISTRY["Bapuji Nagar"]["operator"], "KSPCB")
+
     def test_unverified_coordinates_block_spatial_modelling(self):
         issues = validate_station_metadata()
         self.assertEqual(len(issues), 8)
