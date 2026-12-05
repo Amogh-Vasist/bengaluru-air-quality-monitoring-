@@ -28,18 +28,26 @@ hours the 24-hour seasonal reference would be in the future, so it is omitted.
   filled.
 - Metrics are reported in source units. Do not interpret them as µg/m³ until
   the workbook units are confirmed.
-- The operator must confirm the source timezone and the documented method used
-  to produce hourly values. These are recorded in an experiment manifest; the
-  runner does not infer them.
+- CPCB is the sole source. CPCB documentation distinguishes station concentration
+  transmission (15-minute averages in its CAAQM protocol) from AQI calculation
+  (running 24-hour windows for PM2.5/PM10 and other specified pollutant windows).
+  AQI is a derived index, not the raw pollutant concentration series.
+- The operator must confirm source timezone, workbook export interval, and whether
+  each PM value is an hourly concentration or an already-running average. These
+  are recorded in the experiment manifest; the runner does not infer them.
+- Do not apply another 24-hour rolling mean to values already supplied as CPCB
+  running averages. Baselines forecast the exact series present in the workbook;
+  their interpretation depends on the verified value semantics.
 
 ## Run
 
 After confirming the export metadata:
 
 ```bash
-python scripts/run_phase_shift_baselines.py \
-  --source-timezone "Asia/Kolkata" \
-  --hourly-aggregation "REPLACE WITH THE DOCUMENTED CPCB HOURLY AGGREGATION"
+python scripts/run_phase_shift_baselines.py \\
+  --source-timezone "Asia/Kolkata" \\
+  --hourly-aggregation "REPLACE WITH THE DOCUMENTED CPCB EXPORT INTERVAL" \\
+  --value-semantics "REPLACE WITH THE VERIFIED MEANING OF EACH PM VALUE"
 ```
 
 The example timezone is illustrative only; use the timezone actually stated by
