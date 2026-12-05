@@ -149,6 +149,85 @@ m2.metric(
 )
 m3.metric("Parsed pollutant observations", f"{total_rows:,}")
 
+# Make the AI workstream and its remaining evidence gates visible in the app.
+metadata_issues = validate_station_metadata()
+quality_snapshot = build_observation_quality_report(observations, workbook_audit)
+has_conflicting_duplicates = (
+    not workbook_audit.empty
+    and "Conflicting duplicate groups" in workbook_audit.columns
+    and pd.to_numeric(
+        workbook_audit["Conflicting duplicate groups"], errors="coerce"
+    ).fillna(0).sum() > 0
+)
+has_bad_timestamps = (
+    not quality_snapshot.empty
+    and quality_snapshot["Non-hour-aligned timestamps"].fillna(0).astype(int).sum() > 0
+)
+has_negative_values = (
+    not quality_snapshot.empty
+    and quality_snapshot["Negative values"].fillna(0).astype(int).sum() > 0
+)
+
+st.header("AI development status")
+st.caption(
+    "This section separates completed engineering work from model results. "
+    "A status of blocked or pending means the app deliberately withholds "
+    "forecasts rather than displaying unvalidated estimates."
+)
+s1, s2, s3, s4 = st.columns(4)
+s1.metric("CPCB stations with data", f"{parsed_stations}/8")
+s2.metric("Additional requested stations", "6 unavailable")
+s3.metric("Spatial metadata gaps", f"{len(metadata_issues)}")
+s4.metric("Forecasts published", "0")
+
+status_rows = [
+    {
+        "Stage": "CPCB workbook ingestion",
+        "Status": "Loaded" if parsed_stations else "No observations parsed",
+        "Detail": f"{total_rows:,} parsed pollutant rows across {parsed_stations} workbooks; no synthetic readings.",
+    },
+    {
+        "Stage": "Data-quality audit",
+        "Status": (
+            "Review required"
+            if has_conflicting_duplicates or has_bad_timestamps or has_negative_values
+            else "Diagnostics available"
+        ),
+        "Detail": "Gaps, duplicates, invalid values and coverage are audited; no imputation.",
+    },
+    {
+        "Stage": "CPCB export semantics",
+        "Status": "Blocked — confirmation needed",
+        "Detail": "Source timezone, hourly aggregation and whether PM values are hourly concentrations or running averages are not verified.",
+    },
+    {
+        "Stage": "Station spatial readiness",
+        "Status": "Blocked — coordinates unverified" if metadata_issues else "Ready",
+        "Detail": "Official station IDs are recorded; verified coordinates are still required for spatial coupling.",
+    },
+    {
+        "Stage": "Station baseline experiments",
+        "Status": "Ready after source confirmation" if not has_conflicting_duplicates and not has_bad_timestamps and not has_negative_values else "Blocked — data review",
+        "Detail": "Persistence and 24-hour seasonal-naive benchmarks are implemented for 1h, 6h and 24h horizons; metrics have not yet been run.",
+    },
+    {
+        "Stage": "Phase-Shift V1",
+        "Status": "Designed; not trained",
+        "Detail": "Mathematical foundation and tested components exist; no fitted coupling model or validated forecast is published.",
+    },
+    {
+        "Stage": "Road-level estimates",
+        "Status": "Pending station-model validation",
+        "Detail": "Road selection works; road-specific pollution forecasts are not available.",
+    },
+]
+st.dataframe(pd.DataFrame(status_rows), use_container_width=True, hide_index=True)
+st.info(
+    "Next gate: confirm the CPCB workbook export timezone, aggregation interval, "
+    "and exact meaning of the PM2.5/PM10 columns. Until then, baseline metrics "
+    "and AI forecasts remain unpublished. BTM Layout remains included."
+)
+
 st.subheader("Workbook status")
 st.dataframe(workbook_audit, use_container_width=True, hide_index=True)
 
