@@ -70,6 +70,13 @@ class WorkbookParserTests(unittest.TestCase):
         row = audit[audit["Station"] == "Bapuji Nagar"].iloc[0]
         self.assertEqual(row["Duplicate rows removed from dashboard view"], 2)
         self.assertEqual(row["Conflicting duplicate groups"], 2)
+        quality = build_observation_quality_report(observations, audit)
+        pm25 = quality[
+            (quality["Station"] == "Bapuji Nagar")
+            & (quality["Pollutant"] == "PM2.5")
+        ].iloc[0]
+        self.assertEqual(pm25["Duplicate timestamps"], 1)
+        self.assertEqual(pm25["Conflicting duplicate timestamps"], 1)
 
     def test_negative_values_are_excluded_and_reported(self):
         with tempfile.TemporaryDirectory() as directory:
