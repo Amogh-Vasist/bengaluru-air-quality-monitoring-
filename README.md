@@ -49,8 +49,9 @@ not a live prediction interface.
 - Timestamps are parsed as supplied and are not timezone-converted. Confirm
   the workbook timezone, measurement units and export aggregation from the
   source export before creating a training dataset.
-- The PM-only indicative AQI shown by the dashboard is not the complete
-  official CPCB AQI; it uses only PM2.5 and PM10 and is labelled accordingly.
+- The currently displayed indicative index remains PM-only; it is not the
+  complete official CPCB AQI. Parsing and completeness auditing all eight
+  pollutants does not imply that all eight are present in the workbooks.
 - Official station IDs and operating agencies for the eight workbook stations
   are reconciled against the CPCB reply filed before the National Green
   Tribunal in OA 1069/2024, Annexure-I (20 January 2025):
@@ -89,7 +90,7 @@ The repository now contains:
 The new pipeline has **not** been run on the CPCB workbooks and does not
 publish live or road-level forecasts. It requires a reviewed CPCB metadata
 JSON record with source-document evidence for timezone, timestamp interval
-convention, export aggregation, and PM2.5/PM10 units and value semantics. The
+convention, export aggregation, and pollutant-specific units and value semantics. The
 runner rejects incomplete or unreviewed metadata, duplicate keys, negative
 values and non-hour-aligned timestamps. No second rolling average is applied
 automatically.
