@@ -43,7 +43,7 @@ class ObservationQualityTests(unittest.TestCase):
         report = build_observation_quality_report(pd.DataFrame(
             columns=["station", "timestamp", "pollutant", "value"]
         ))
-        self.assertEqual(len(report), 16)
+        self.assertEqual(len(report), 64)
         self.assertTrue((report["Status"] == "No observations").all())
         self.assertTrue((report["Observations"] == 0).all())
 
