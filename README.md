@@ -50,6 +50,13 @@ aggregated/provisional; they are not assumed to be raw 15-minute observations
 and are not yet used for AQI recomputation, rolling-window preparation, or
 model training. See [the live-feed integration notes](docs/cpcb_live_station_feed.md).
 
+An optional private Supabase archive and hourly GitHub Actions collector are
+documented in [the CPCB live cloud archive setup](docs/cpcb_live_cloud_archive.md).
+The collector stores source-faithful metric snapshots and raw chart timestamps;
+it does not publish the readings to GitHub or make them Phase-Shift training
+data automatically. Source timezone, cadence, units and averaging semantics
+must still be verified before those observations can enter model evaluation.
+
 ## Data integrity and station geometry
 
 - The supplied CPCB workbooks are the only air-quality measurement source.
