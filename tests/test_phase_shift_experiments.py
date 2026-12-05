@@ -47,6 +47,7 @@ class BaselineExperimentTests(unittest.TestCase):
             build_experiment_manifest(
                 source_timezone="Asia/Kolkata",
                 hourly_aggregation="unknown",
+                value_semantics="hourly concentration",
                 input_files=["station.xlsx"],
             )
 
@@ -54,10 +55,12 @@ class BaselineExperimentTests(unittest.TestCase):
         manifest = build_experiment_manifest(
             source_timezone="Asia/Kolkata",
             hourly_aggregation="documented arithmetic mean of source intervals",
+            value_semantics="hourly mean concentration, not pre-averaged AQI",
             input_files=["station.xlsx"],
         )
         self.assertEqual(manifest["imputation"], "none")
         self.assertEqual(manifest["source_timezone"], "Asia/Kolkata")
+        self.assertEqual(manifest["source"], "CPCB only")
 
 
 if __name__ == "__main__":
