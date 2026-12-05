@@ -99,6 +99,8 @@ def build_cpcb_pollutant_windows(
         raise CPCBWindowError("A station name is required.")
 
     issue = _aware_issue_time(issue_time, semantics.timezone)
+    if issue.minute or issue.second or issue.microsecond:
+        raise CPCBWindowError("issue_time must align to a complete hourly boundary.")
     data = observations.loc[
         observations["station"] == station,
         ["timestamp", "pollutant", "value"],
@@ -132,6 +134,9 @@ def build_cpcb_pollutant_windows(
     )
     data["available_at"] = availability
     data["value_numeric"] = pd.to_numeric(data["value"], errors="coerce")
+    malformed_values = data["value"].notna() & data["value_numeric"].isna()
+    if malformed_values.any():
+        raise CPCBWindowError("Non-numeric pollutant values must be resolved, not silently dropped.")
     data["pollutant"] = data["pollutant"].astype(str)
 
     unknown = sorted(set(data["pollutant"].dropna()) - set(CPCB_BREAKPOINTS))
