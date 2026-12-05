@@ -74,6 +74,19 @@ not a live prediction interface.
   Hombegowda Nagar is excluded because no coordinate was present in the
   supplied OGD station table.
 
+## CPCB AQI window preparation
+
+A separate guarded window builder now prepares hourly pollutant windows for
+the CPCB AQI calculator. It requires an explicitly reviewed source-semantics
+record and refuses unverified timezones, interval labels, cadence, units, or
+pre-averaged/running-average values. It also rejects duplicate hourly records
+and does not impute missing observations.
+
+This utility is not connected to the workbooks or dashboard: the supplied
+export semantics remain unverified. Its CO/O3 implementation conservatively
+requires a complete trailing eight-hour window. See
+[the window-builder contract](docs/cpcb_aqi_window_builder.md).
+
 ## AI / forecasting status
 
 The original `PhaseShiftCouplingModel` in `spatial_features.py` is legacy
