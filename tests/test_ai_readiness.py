@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from cpcb_excel_data import load_cpcb_observations
+from cpcb_excel_data import EXPECTED_STATION_FILES, load_cpcb_observations
 from data_quality import build_observation_quality_report
 from station_metadata import (
     STATION_REGISTRY,
@@ -85,6 +85,30 @@ class WorkbookParserTests(unittest.TestCase):
         self.assertFalse((observations["value"] < 0).any())
         details = audit.loc[audit["Station"] == "Hebbal", "Details"].iloc[0]
         self.assertIn("negative=1", details)
+
+
+class RepositoryWorkbookIntegrationTests(unittest.TestCase):
+    def test_all_committed_station_workbooks_are_parsed(self):
+        repository_root = Path(__file__).resolve().parents[1]
+        missing_files = [
+            filename for filename in EXPECTED_STATION_FILES.values()
+            if not (repository_root / filename).is_file()
+        ]
+        self.assertEqual(missing_files, [], "Expected CPCB workbooks are missing")
+
+        observations, audit, _ = load_cpcb_observations(repository_root)
+        status_by_station = audit.set_index("Station")["Status"].to_dict()
+        self.assertEqual(
+            {station: status_by_station.get(station) for station in EXPECTED_STATION_FILES},
+            {station: "Parsed" for station in EXPECTED_STATION_FILES},
+            "Every supplied workbook should parse against its actual committed layout",
+        )
+        self.assertEqual(set(observations["station"]), set(EXPECTED_STATION_FILES))
+        self.assertFalse(observations["timestamp"].isna().any())
+        self.assertFalse((observations["value"] < 0).any())
+        self.assertFalse(
+            observations.duplicated(["station", "timestamp", "pollutant"]).any()
+        )
 
 
 class StationMetadataTests(unittest.TestCase):
