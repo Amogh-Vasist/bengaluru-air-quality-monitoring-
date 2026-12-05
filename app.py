@@ -164,8 +164,11 @@ if st.button("Fetch / refresh CPCB live readings", key="fetch_cpcb_live_readings
                     )
                 )
                 st.session_state.pop("cpcb_live_archive_error", None)
-        except SupabaseLiveStoreError as exc:
-            st.session_state["cpcb_live_archive_error"] = str(exc)
+        except Exception as exc:
+            st.session_state["cpcb_live_archive_error"] = (
+                f"Private cloud archive write failed: {type(exc).__name__}. "
+                "The CPCB readings remain available in this app session."
+            )
     except Exception as exc:
         st.session_state["cpcb_live_error"] = (
             f"{type(exc).__name__}: {exc}"
