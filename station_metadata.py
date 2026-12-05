@@ -17,8 +17,7 @@ STATION_REGISTRY = {
         "latitude": None,
         "longitude": None,
         "operational_status": "not independently verified",
-        "spatial_ready": False,
-    }
+     }
     for station, filename in EXPECTED_STATION_FILES.items()
 }
 
