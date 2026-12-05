@@ -42,7 +42,7 @@ class CpcbWorkbookAuditTests(unittest.TestCase):
             self.assertEqual(row["Inspection status"], "Inspected")
             self.assertIn("Hourly data", row["Sheet names"])
             self.assertIn("Notes", row["Hidden sheets"])
-            self.assertIn("PM2.5", row["PM header labels"])
+            self.assertIn("PM2.5", row["CPCB pollutant header labels"])
             self.assertIn("ug/m3", row["Header unit text"])
             self.assertEqual(row["Most common observed timestamp spacing"], "0 days 01:00:00")
             self.assertEqual(row["Timestamp timezone evidence"], "Naive timestamps; timezone is not encoded")
