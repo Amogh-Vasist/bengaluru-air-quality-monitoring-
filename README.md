@@ -1,8 +1,10 @@
 # Bengaluru Air Quality Monitor
 
 A Streamlit dashboard for inspecting measured particulate observations supplied
-in CPCB Excel workbooks, with an optional OpenStreetMap road-selection map.
-The application does **not** publish forecasts.
+in CPCB Excel workbooks, with an optional OpenStreetMap road-selection map and a
+separate **Phase-Shift AI** page showing model architecture, implementation
+status, data gates and validation requirements. The application does **not**
+publish forecasts.
 
 ## Current measured-data scope
 
@@ -24,7 +26,10 @@ is retained in the station list.
 
 The dashboard parses timestamped PM2.5 and PM10 values from recognised workbook
 headers. It displays workbook parsing status, station summaries, measured
-history, downloadable parsed observations, and raw workbook previews.
+history, downloadable parsed observations, and raw workbook previews. Use the
+Streamlit multipage navigation to open **Phase-Shift AI** for a visual summary
+of the model and its current readiness. That page is a status/methodology view,
+not a live prediction interface.
 
 ## Data integrity and station geometry
 
