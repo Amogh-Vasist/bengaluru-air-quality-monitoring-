@@ -6,6 +6,7 @@ import pandas as pd
 
 from data_quality import build_observation_quality_report
 from scripts.run_phase_shift_v1 import (
+    main,
     parse_horizons,
     save_evaluation_artifacts,
     validate_cpcb_inputs,
@@ -13,6 +14,12 @@ from scripts.run_phase_shift_v1 import (
 
 
 class PhaseShiftRunnerTests(unittest.TestCase):
+    def test_runner_blocks_when_verified_metadata_file_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(SystemExit) as raised:
+                main([], project_root=Path(directory))
+            self.assertEqual(raised.exception.code, 2)
+
     def test_horizons_are_parsed_and_deduplicated(self):
         self.assertEqual(parse_horizons("1, 6,24"), (1, 6, 24))
         with self.assertRaises(Exception):
