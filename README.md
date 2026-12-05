@@ -24,8 +24,10 @@ usable workbooks in this repository. They remain unavailable; no readings are
 estimated, copied from nearby stations, or synthetically generated. BTM Layout
 is retained in the station list.
 
-The dashboard parses timestamped PM2.5 and PM10 values from recognised workbook
-headers. It displays workbook parsing status, station summaries, measured
+The dashboard recognises all eight CPCB AQI pollutant headers (PM2.5, PM10,
+NO2, SO2, CO, O3, NH3 and Pb) and parses only pollutants actually present in
+the CPCB workbooks. The completeness audit reports each pollutant separately;
+missing gas/metal observations remain missing and are never fabricated. It displays workbook parsing status, station summaries, measured
 history, downloadable parsed observations, and raw workbook previews. Use the
 Streamlit multipage navigation to open **Phase-Shift AI** for a visual summary
 of the model and its current readiness. That page is a status/methodology view,
