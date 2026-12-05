@@ -92,7 +92,7 @@ def validate_cpcb_export_metadata(metadata: dict) -> dict:
     aggregation_evidence = _evidence(aggregation, "aggregation")
 
     pollutant_details = {}
-    for pollutant in ("PM2.5", "PM10"):
+    for pollutant in ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3", "Pb"):
         details = pollutants.get(pollutant)
         if not isinstance(details, dict):
             raise CPCBMetadataError(f"pollutants.{pollutant} must be a JSON object.")
