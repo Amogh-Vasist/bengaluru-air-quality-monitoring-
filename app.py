@@ -11,6 +11,8 @@ from cpcb_excel_data import (
     build_station_summary,
     load_cpcb_observations,
 )
+from data_quality import build_observation_quality_report
+from station_metadata import build_station_metadata_audit, validate_station_metadata
 
 st.set_page_config(
     page_title="Bengaluru Road Air Quality Monitor",
@@ -149,6 +151,34 @@ m3.metric("Parsed pollutant observations", f"{total_rows:,}")
 
 st.subheader("Workbook status")
 st.dataframe(workbook_audit, use_container_width=True, hide_index=True)
+
+with st.expander("Pre-AI data quality and station metadata audit", expanded=True):
+    st.markdown(
+        "**Observation quality:** hourly gaps, duplicate timestamps, conflicting "
+        "duplicates, non-hour-aligned timestamps and extreme values are flagged. "
+        "No missing values are filled or corrected."
+    )
+    quality_report = build_observation_quality_report(observations, workbook_audit)
+    st.dataframe(quality_report, use_container_width=True, hide_index=True)
+    st.caption(
+        "Hourly coverage is calculated only between each pollutant's first and "
+        "last observed timestamps. It does not prove coverage before or after "
+        "that range. Timestamps are kept as supplied; confirm the source timezone "
+        "before model training."
+    )
+    st.markdown("**Station identity and spatial readiness**")
+    st.dataframe(
+        build_station_metadata_audit(),
+        use_container_width=True,
+        hide_index=True,
+    )
+    metadata_issues = validate_station_metadata()
+    st.warning(
+        f"There are {len(metadata_issues)} unresolved station metadata items. "
+        "Spatial modelling remains blocked until official station IDs and "
+        "coordinates are verified. "
+        "BTM Layout remains included; no coordinates have been guessed."
+    )
 
 if observations.empty:
     st.warning(

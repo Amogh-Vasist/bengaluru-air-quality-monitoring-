@@ -1,8 +1,88 @@
-# Bengaluru KSPCB CAAQMS Air Quality Monitor
+# Bengaluru Air Quality Monitor
 
-A Streamlit dashboard restricted to government-recorded observations from
-**exactly 11 KSPCB-operated Bengaluru Continuous Ambient Air Quality
-Monitoring Stations (CAAQMS)**.
+A Streamlit dashboard for inspecting measured particulate observations supplied
+in CPCB Excel workbooks, with an optional OpenStreetMap road-selection map.
+The application does **not** generate forecasts yet.
+
+## Current measured-data scope
+
+The repository currently includes eight station workbooks:
+
+- Bapuji Nagar
+- BTM Layout
+- Hebbal
+- Hombegowda Nagar
+- Jayanagar
+- Jigani
+- Peenya
+- Silk Board
+
+The six other stations from the wider project scope do not currently have
+usable workbooks in this repository. They remain unavailable; no readings are
+estimated, copied from nearby stations, or synthetically generated. BTM Layout
+is retained in the station list.
+
+The dashboard parses timestamped PM2.5 and PM10 values from recognised workbook
+headers. It displays workbook parsing status, station summaries, measured
+history, downloadable parsed observations, and raw workbook previews.
+
+## Data integrity and readiness
+
+- The supplied CPCB workbooks are the only air-quality measurement source.
+- OpenStreetMap supplies map tiles and road identity only; it is not an
+  air-quality source.
+- Missing observations are never imputed.
+- The pre-AI audit reports hourly gaps within each pollutant's observed date
+  range, duplicate and conflicting timestamps, non-hour-aligned timestamps,
+  negative values and unusually high values for review.
+- Duplicate timestamp/pollutant rows are collapsed to the last row for the
+  dashboard view, but duplicate and conflicting-group counts are reported in
+  the workbook audit. Resolve conflicts against the original CPCB workbook
+  before training.
+- Timestamps are parsed as supplied and are not timezone-converted. Confirm
+  the workbook timezone and measurement units from the source export before
+  creating a training dataset.
+- The PM-only indicative AQI shown by the dashboard is not the complete
+  official CPCB AQI; it uses only PM2.5 and PM10 and is labelled accordingly.
+- Official station IDs and operating agencies for the eight workbook stations
+  are reconciled against the CPCB reply filed before the National Green
+  Tribunal in OA 1069/2024, Annexure-I (20 January 2025):
+  [CPCB station list in the NGT filing](https://www.greentribunal.gov.in/sites/default/files/news_updates/REPLY%20BY%20R-1%20CPCB%20IN%20OA%20NO.%201069%20of%202024%20News%20Item%20titled%20CSE%20report%20finds%20dangerous%20increase%20in%20ozone%20pollution%20across%20urban%20India.pdf).
+- Official coordinates and current operational status remain unverified and
+  are deliberately left blank. No coordinates are guessed. Coordinate
+  verification is still required before spatial modelling.
+
+## AI / forecasting status
+
+The original `PhaseShiftCouplingModel` code is preserved in
+`spatial_features.py`, but it is not currently connected to the dashboard or
+trained as a concentration forecaster. Its default coefficients and legacy
+station metadata are not validated model parameters. It must not be presented
+as a trained or evaluated AI model.
+
+The previous synthetic-data training route remains disabled. The legacy
+Phase-Shift feature set also contains manually assigned terrain, dust and
+commuting descriptors; these are not measurements from the CPCB workbooks and
+must be independently sourced, justified or removed before training. No model
+should be trained until the following are completed:
+
+1. Inspect the actual workbook layouts and confirm parsed values against the
+   original CPCB exports.
+2. Resolve duplicate conflicts, timestamp timezone, units, cadence and missing
+   intervals; preserve missingness rather than filling it.
+3. Verify official coordinates and current operational status for each
+   workbook station; official station IDs and operating agencies are now
+   recorded from the CPCB filing cited above.
+4. Confirm which genuine meteorological variables are available and authorised.
+   Wind-dependent transport features remain disabled without a defensible
+   wind source.
+5. Build chronological train/validation/test splits and compare persistence
+   and conventional time-series baselines against the Phase-Shift approach.
+6. Report MAE/RMSE by station, pollutant and forecast horizon before exposing
+   any forecast in the app.
+7. Define and validate a scientifically defensible method for translating
+   station forecasts to road locations. A nearby station reading must not be
+   relabelled as a road-level measurement.
 
 ## Run locally
 
@@ -17,49 +97,10 @@ streamlit run app.py
 
 ## Streamlit Community Cloud
 
-1. Deploy this repository and select `app.py` as the main file.
-2. Add `DATA_GOV_API_KEY` under Manage app → Settings → Secrets.
-3. Restart the app after changing the secret.
-
-The dashboard queries the government air-quality resource and applies a strict
-allowlist for the 11 KSPCB Bengaluru stations. It supports the government's
-`avg_value` field and the older `pollutant_avg` field.
-
-## Station scope
-
-1. City Railway Station (Majestic)
-2. Nisarga Bhavan (Saneguruvanahalli)
-3. Veterinary College (Hebbal)
-4. Shalini Ground (Jayanagar 5th Block)
-5. KAVIKA (Mysore Road)
-6. NIMHANS (Hombegowda Nagar)
-7. HSR Layout (Central Silk Board)
-8. Jigani Industrial Area (Anekal)
-9. RV College of Engineering (Kengeri)
-10. Kasturinagar (RTO)
-11. NTTF (Peenya Industrial Area)
-
-CPCB-operated stations, including BTM Layout and CPCB Peenya, are excluded.
-
-## Data integrity rules
-
-- Only source-reported government station observations are displayed.
-- Missing observations remain blank or unavailable; the app does not fill
-  gaps with Open-Meteo, nearby stations, synthetic readings, or forecasts.
-- The source timestamp is shown with the observation.
-- The dashboard does not calculate an official CPCB AQI from an incomplete
-  pollutant set.
-- A connection failure is reported as a feed failure; it is not presented as
-  proof that the API key is invalid.
-
-## Model status
-
-The previous trainer created synthetic station-level targets from regional
-Open-Meteo estimates. That training script is now disabled so it cannot create
-model artifacts that might be mistaken for models trained on measured KSPCB
-data. Corridor predictions remain out of scope until a verified historical
-dataset for these same 11 KSPCB stations is available and a proper
-time-ordered validation process is implemented.
+Deploy the repository using `.streamlit/app.py` as the entry point. That
+launcher forwards execution to the root `app.py` and refreshes cached imports
+for the workbook and road modules. No data.gov.in API key is required by the
+current workbook-based dashboard.
 
 ## Tests
 
