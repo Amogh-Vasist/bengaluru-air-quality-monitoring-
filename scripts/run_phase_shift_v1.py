@@ -66,7 +66,7 @@ def validate_cpcb_inputs(
         )
         diagnostic_counts = {
             label: sum(int(value) for value in re.findall(
-                rf"{label}=(\\d+)", detail_text
+                rf"{label}=(\d+)", detail_text
             ))
             for label in ("invalid timestamps", "non-numeric", "negative")
         }
