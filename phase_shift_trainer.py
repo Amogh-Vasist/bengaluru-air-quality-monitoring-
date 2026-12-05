@@ -46,10 +46,12 @@ def evaluate_phase_shift_v1(
     """Fit empirical residual couplings on the first time block and test later.
 
     For each horizon, training residuals are Y(t)-Y(t-h). Pair lags and ridge
-    couplings are estimated only inside the training block. At each test
-    origin, a source residual is used only when its timestamp is no later than
-    the forecast issue time. Missing references are skipped, never imputed.
-    The returned metrics compare persistence with the spatial correction.
+    couplings are estimated only inside the training block. For a horizon h,
+    only source residual lags L >= h are eligible: shorter lags would require
+    source data from after the forecast issue time. At each test origin, a
+    source residual is used only when its timestamp is no later than the issue
+    time. Missing references are skipped, never imputed. Metrics compare
+    persistence and Phase-Shift on identical target timestamps.
     """
     missing = REQUIRED_COLUMNS.difference(observations.columns)
     if missing:
@@ -140,7 +142,9 @@ def evaluate_phase_shift_v1(
                         max_lag_hours=max_lag_hours,
                         min_pairs=min_lag_pairs,
                     )
-                    if lag_result is not None:
+                    # At horizon h, only L >= h is observable at issue time t-h.
+                    # Exclude unavailable short/zero lags before fitting.
+                    if lag_result is not None and lag_result.lag_hours >= int(horizon):
                         source_lags[source] = lag_result.lag_hours
                         lag_details[source] = {
                             "lag_hours": lag_result.lag_hours,
@@ -175,6 +179,7 @@ def evaluate_phase_shift_v1(
 
                 target_series = series_by_station[target]
                 actuals, baseline_predictions, phase_predictions = [], [], []
+                seasonal_actuals, seasonal_predictions = [], []
                 terms_used = []
                 test_target = target_series.loc[target_series.index >= test_start]
                 for target_time, actual in test_target.items():
@@ -184,6 +189,10 @@ def evaluate_phase_shift_v1(
                     if issue_time not in target_series.index:
                         continue
                     baseline = float(target_series.loc[issue_time])
+                    seasonal_time = target_time - pd.Timedelta(hours=24)
+                    if int(horizon) <= 24 and seasonal_time <= issue_time and seasonal_time in target_series.index:
+                        seasonal_actuals.append(float(actual))
+                        seasonal_predictions.append(float(target_series.loc[seasonal_time]))
                     lagged_source_residuals = {}
                     used = 0
                     for feature_name in weights:
@@ -236,6 +245,19 @@ def evaluate_phase_shift_v1(
                     "MAE (source units)": phase_metrics["mae"],
                     "RMSE (source units)": phase_metrics["rmse"],
                 })
+                if seasonal_actuals:
+                    seasonal_metrics = regression_metrics(seasonal_actuals, seasonal_predictions)
+                    metric_rows.append({
+                        **{**common,
+                           "Evaluated forecasts": len(seasonal_actuals),
+                           "Evaluation coverage (%)": round(
+                               100 * len(seasonal_actuals) / max(1, len(test_target)), 1
+                           ),
+                           "Mean spatial terms used": 0.0},
+                        "Model": "seasonal_naive_24h",
+                        "MAE (source units)": seasonal_metrics["mae"],
+                        "RMSE (source units)": seasonal_metrics["rmse"],
+                    })
 
     return {
         "manifest": verified_manifest,

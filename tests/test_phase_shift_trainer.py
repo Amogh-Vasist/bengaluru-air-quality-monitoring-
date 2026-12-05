@@ -35,6 +35,25 @@ class PhaseShiftTrainerTests(unittest.TestCase):
         self.assertFalse(result["metrics"].empty)
         self.assertIn("persistence", set(result["metrics"]["Model"]))
         self.assertIn("phase_shift_empirical", set(result["metrics"]["Model"]))
+        self.assertIn("seasonal_naive_24h", set(result["metrics"]["Model"]))
+        persistence = result["metrics"].query("Model == 'persistence'")
+        phase = result["metrics"].query("Model == 'phase_shift_empirical'")
+        self.assertEqual(
+            persistence["Evaluated forecasts"].tolist(),
+            phase["Evaluated forecasts"].tolist(),
+        )
+
+    def test_fitted_lags_must_be_available_at_forecast_issue_time(self):
+        result = evaluate_phase_shift_v1(
+            self.frame, manifest=self.manifest, horizons=(6,),
+            min_train_timestamps=48, min_lag_pairs=24, min_fit_rows=12,
+        )
+        for model in result["models"].values():
+            for details in model["source_lags"].values():
+                self.assertGreaterEqual(details["lag_hours"], 6)
+            for feature_name in model["couplings"]:
+                lag = int(feature_name.rsplit("__lag_", 1)[1].removesuffix("h"))
+                self.assertGreaterEqual(lag, 6)
 
     def test_unknown_value_semantics_are_rejected(self):
         manifest = dict(self.manifest, value_semantics="unknown")
