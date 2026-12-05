@@ -91,6 +91,7 @@ def _normalize_station_response(station_name: str, station_id: str, payload: dic
             "Station": station_name,
             "Station ID": station_id,
             "Pollutant": str(pollutant),
+            "Unit": metric.get("unit") or metric.get("unitName") or metric.get("units"),
             "Average": _number_or_none(metric.get("avg", metric.get("average"))),
             "Minimum": _number_or_none(metric.get("min", metric.get("minimum"))),
             "Maximum": _number_or_none(metric.get("max", metric.get("maximum"))),
@@ -191,7 +192,7 @@ class CPCBLiveClient:
             "requested_hour_utc": requested_hour,
             "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
             "metrics": pd.DataFrame(metric_rows, columns=[
-                "Station", "Station ID", "Pollutant", "Average", "Minimum",
+                "Station", "Station ID", "Pollutant", "Unit", "Average", "Minimum",
                 "Maximum", "Metric reported time", "Station last update",
             ]),
             "history": pd.DataFrame(history_rows, columns=[
