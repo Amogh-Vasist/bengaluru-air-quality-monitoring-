@@ -7,6 +7,7 @@ on:
       - "feature/bengaluru-interactive-road-map"
       - "fix/road-map-ci-and-selection"
       - "fix/road-map-tile-fallback"
+      - "chore/ai-readiness-data-audit"
   pull_request:
     branches:
       - main
