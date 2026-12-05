@@ -53,6 +53,16 @@ class CPCBLiveDataTests(unittest.TestCase):
         self.assertEqual(history[0]["Value"], 24.5)
         self.assertEqual(update_time, "05-12-2026 10:30")
 
+
+    def test_null_metric_values_are_preserved_as_missing(self):
+        payload = {
+            "metrics": [{"name": "PM2.5", "avg": None, "min": "--", "max": "nan"}]
+        }
+        metrics, _, _ = _normalize_station_response("BTM Layout", "site_162", payload)
+        self.assertIsNone(metrics[0]["Average"])
+        self.assertIsNone(metrics[0]["Minimum"])
+        self.assertIsNone(metrics[0]["Maximum"])
+
     def test_requires_metrics_list(self):
         with self.assertRaises(CPCBLiveDataError):
             _normalize_station_response("BTM Layout", "site_162", {})
