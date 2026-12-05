@@ -112,6 +112,16 @@ class RepositoryWorkbookIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(set(observations["station"]), set(EXPECTED_STATION_FILES))
         self.assertFalse(observations["timestamp"].isna().any())
+        non_hourly = (
+            (observations["timestamp"].dt.minute != 0)
+            | (observations["timestamp"].dt.second != 0)
+            | (observations["timestamp"].dt.microsecond != 0)
+        ).sum()
+        self.assertEqual(
+            int(non_hourly), 0,
+            "The supplied CPCB workbooks were described as hourly; "
+            "non-hour-aligned records need review before training",
+        )
         self.assertFalse((observations["value"] < 0).any())
         self.assertFalse(
             observations.duplicated(["station", "timestamp", "pollutant"]).any()
