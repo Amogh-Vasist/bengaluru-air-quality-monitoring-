@@ -33,6 +33,10 @@ class PhaseShiftTrainerTests(unittest.TestCase):
         self.assertEqual(result["status"], "offline_evaluation_only_not_a_live_forecaster")
         self.assertLess(result["training_end"], result["test_start"])
         self.assertFalse(result["metrics"].empty)
+        self.assertEqual(len(result["folds"]), 3)
+        self.assertEqual(set(result["metrics"]["Fold"]), {1, 2, 3})
+        for fold in result["folds"]:
+            self.assertLess(fold["training_end"], fold["test_start"])
         self.assertIn("persistence", set(result["metrics"]["Model"]))
         self.assertIn("phase_shift_empirical", set(result["metrics"]["Model"]))
         self.assertIn("seasonal_naive_24h", set(result["metrics"]["Model"]))
@@ -48,12 +52,26 @@ class PhaseShiftTrainerTests(unittest.TestCase):
             self.frame, manifest=self.manifest, horizons=(6,),
             min_train_timestamps=48, min_lag_pairs=24, min_fit_rows=12,
         )
+        self.assertEqual(set(result["metrics"]["Fold"]), {1, 2, 3})
         for model in result["models"].values():
             for details in model["source_lags"].values():
                 self.assertGreaterEqual(details["lag_hours"], 6)
             for feature_name in model["couplings"]:
                 lag = int(feature_name.rsplit("__lag_", 1)[1].removesuffix("h"))
                 self.assertGreaterEqual(lag, 6)
+
+    def test_folds_have_disjoint_test_windows_and_expanding_training(self):
+        result = evaluate_phase_shift_v1(
+            self.frame, manifest=self.manifest, horizons=(1,),
+            min_train_timestamps=48, fold_count=3,
+        )
+        folds = result["folds"]
+        self.assertEqual(len(folds), 3)
+        self.assertEqual(len({(f["test_start"], f["test_end"]) for f in folds}), 3)
+        self.assertLess(folds[0]["training_timestamps"], folds[1]["training_timestamps"])
+        self.assertLess(folds[1]["training_timestamps"], folds[2]["training_timestamps"])
+        self.assertLess(folds[0]["test_end"], folds[1]["test_start"])
+        self.assertLess(folds[1]["test_end"], folds[2]["test_start"])
 
     def test_unknown_value_semantics_are_rejected(self):
         manifest = dict(self.manifest, value_semantics="unknown")
