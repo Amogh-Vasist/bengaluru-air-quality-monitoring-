@@ -108,9 +108,10 @@ Run:
 python scripts/run_phase_shift_v1.py --metadata-file config/cpcb_export_metadata.json --horizons 1,6,24
 ```
 
-The example timezone is not a claim that the supplied workbook timestamps
-have been confirmed as IST. Replace all three manifest values with verified
-source facts; do not copy placeholder text into an experiment.
+The template intentionally contains null fields and is not a valid experiment
+record. Do not fill fields from assumptions or copy generic CPCB AQI windows
+as evidence of workbook value semantics. The runner records the evidence
+references and reviewed metadata in the output experiment manifest.
 
 The runner rechecks workbook diagnostics and blocks on missing spatial-network
 stations, conflicting duplicate groups, invalid/non-numeric/negative source
