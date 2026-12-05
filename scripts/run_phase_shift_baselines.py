@@ -22,7 +22,9 @@ def main() -> int:
     parser.add_argument("--source-timezone", required=True,
                         help="Timezone explicitly confirmed from CPCB export metadata.")
     parser.add_argument("--hourly-aggregation", required=True,
-                        help="Documented method used to produce hourly values.")
+                        help="Documented export interval/aggregation method.")
+    parser.add_argument("--value-semantics", required=True,
+                        help="Explicitly state whether values are hourly concentrations or CPCB rolling averages.")
     parser.add_argument("--output-dir", default="artifacts/phase_shift_baselines")
     args = parser.parse_args()
 
@@ -49,6 +51,7 @@ def main() -> int:
     manifest = build_experiment_manifest(
         source_timezone=args.source_timezone,
         hourly_aggregation=args.hourly_aggregation,
+        value_semantics=args.value_semantics,
         input_files=list(EXPECTED_STATION_FILES.values()),
     )
     results = evaluate_naive_baselines(observations)
