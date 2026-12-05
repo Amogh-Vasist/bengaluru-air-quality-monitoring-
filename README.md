@@ -46,7 +46,15 @@ The dashboard endpoint is browser-facing and is not a versioned public API
 contract. The connector validates its response shape and fails per station
 rather than substituting another source. The live panel is deliberately
 separate from the historical workbook data. CPCB dashboard metrics may be
-aggregated/provisional; they are not assumed to be raw 15-minute observations
+aggregated/provisional; they are not assumed to be raw 15-minute observation
+
+An optional private Supabase archive and hourly GitHub Actions collector are
+documented in [the CPCB live cloud archive setup](docs/cpcb_live_cloud_archive.md).
+The collector stores source-faithful metric snapshots and raw chart timestamps;
+it does not publish the readings to GitHub or make them Phase-Shift training
+data automatically. Source timezone, cadence, units and averaging semantics
+must still be verified before those observations can enter model evaluation.
+s
 and are not yet used for AQI recomputation, rolling-window preparation, or
 model training. See [the live-feed integration notes](docs/cpcb_live_station_feed.md).
 
