@@ -53,6 +53,10 @@ not a live prediction interface.
 - The currently displayed indicative index remains PM-only; it is not the
   complete official CPCB AQI. Parsing and completeness auditing all eight
   pollutants does not imply that all eight are present in the workbooks.
+- A standalone CPCB AQI calculation core now implements all eight pollutant
+  breakpoints and official data-eligibility rules. It is not yet connected to
+  workbook rows or the dashboard because export averaging semantics remain
+  unverified; the PM-only indicator remains labelled indicative.
 - Official station IDs and operating agencies for the eight workbook stations
   are reconciled against the CPCB reply filed before the National Green
   Tribunal in OA 1069/2024, Annexure-I (20 January 2025):
