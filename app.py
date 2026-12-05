@@ -8,6 +8,7 @@ from streamlit_folium import st_folium
 
 from bengaluru_roads import identify_road_at_point
 from cpcb_live_data import CPCBLiveClient
+from november_model import run_november_model_experiment
 from cpcb_workbook_audit import build_cpcb_workbook_audit
 from cpcb_excel_data import (
     EXPECTED_STATION_FILES,
@@ -314,6 +315,40 @@ status_rows = [
     },
 ]
 st.dataframe(pd.DataFrame(status_rows), use_container_width=True, hide_index=True)
+
+st.subheader("November 2026 pooled CPCB model experiment")
+st.caption(
+    "A diagnostic machine-learning run using the November workbooks only. "
+    "Each pollutant gets a pooled model trained across the stations that have "
+    "enough valid observations. The target is the next available record, not "
+    "a claimed 1-hour, 6-hour or 24-hour forecast."
+)
+@st.cache_resource(show_spinner=False)
+def _cached_november_models(data, audit):
+    return run_november_model_experiment(data, audit)
+
+with st.spinner("Training and chronologically testing the November CPCB models..."):
+    november_report, november_models = _cached_november_models(
+        observations, workbook_audit
+    )
+st.dataframe(november_report, use_container_width=True, hide_index=True)
+tested_pollutants = int(
+    (november_report["Status"] == "Tested — diagnostic next-record model").sum()
+)
+st.caption(
+    f"{len(november_models)} pooled pollutant model(s) fitted on all eligible "
+    f"November records; {tested_pollutants} pollutant(s) completed a held-out "
+    "chronological test. Test metrics are compared with a persistence baseline. "
+    "The fitted models remain in app-process memory only; no live readings or "
+    "trained model files are committed to GitHub."
+)
+st.info(
+    "These results are an initial next-record experiment, not proof of future "
+    "forecast accuracy. Fixed-hour forecasts remain disabled until CPCB export "
+    "timestamp, cadence, unit and averaging semantics are verified. The manual "
+    "CPCB live panel is displayed separately and is not yet accumulated into "
+    "training data."
+)
 st.info(
     "Next gate: confirm the CPCB workbook export timezone, aggregation interval, "
     "and whether PM2.5/PM10 values are hourly concentrations or already-running "
