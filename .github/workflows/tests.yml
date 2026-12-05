@@ -9,6 +9,7 @@ on:
       - "fix/road-map-tile-fallback"
       - "chore/ai-readiness-data-audit"
       - "feature/phase-shift-v1-foundation"
+      - "feature/phase-shift-baseline-evaluation"
   pull_request:
     branches:
       - main
@@ -29,6 +30,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Compile Python files
-        run: python -m compileall -q app.py bengaluru_roads.py cpcb_excel_data.py data_quality.py station_metadata.py phase_shift.py spatial_features.py train_model.py tests
+        run: python -m compileall -q app.py bengaluru_roads.py cpcb_excel_data.py data_quality.py station_metadata.py phase_shift.py phase_shift_experiments.py scripts tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
