@@ -155,3 +155,61 @@ def build_observation_quality_report(
             })
 
     return pd.DataFrame(rows)
+
+
+def build_recent_window_coverage_report(observations: pd.DataFrame, window_hours: int = 30 * 24, window_end=None) -> pd.DataFrame:
+    """Audit every expected station/pollutant over a fixed recent hourly window.
+
+    By default the window ends at the latest timestamp in the supplied CPCB
+    observations. It describes the latest available window, not necessarily
+    the current calendar period. Exactly window_hours slots are counted.
+    Only exact hour-aligned timestamps count. No data is repaired, imputed,
+    resampled, or timezone-converted.
+    """
+    if window_hours <= 0:
+        raise ValueError("window_hours must be a positive integer")
+    missing_columns = REQUIRED_COLUMNS.difference(observations.columns)
+    if missing_columns:
+        raise ValueError("Observation data is missing required columns: " + ", ".join(sorted(missing_columns)))
+    parsed_times = pd.to_datetime(observations["timestamp"], errors="coerce")
+    if window_end is None:
+        valid_times = parsed_times.dropna()
+        end = valid_times.max().floor("h") if not valid_times.empty else None
+    else:
+        end = pd.Timestamp(window_end)
+        if end.tzinfo is not None:
+            raise ValueError("window_end must follow the timezone-naive workbook timestamp convention")
+        end = end.floor("h")
+    start = end - pd.Timedelta(hours=window_hours - 1) if end is not None else None
+    rows = []
+    for station in EXPECTED_STATION_FILES:
+        for pollutant in POLLUTANTS:
+            mask = (observations["station"] == station) & (observations["pollutant"] == pollutant)
+            subset = pd.DataFrame({"timestamp": parsed_times.loc[mask], "value": pd.to_numeric(observations.loc[mask, "value"], errors="coerce")}).dropna(subset=["timestamp", "value"])
+            if start is None:
+                in_window = subset.iloc[0:0]
+            else:
+                in_window = subset.loc[(subset["timestamp"] >= start) & (subset["timestamp"] <= end)]
+            aligned = in_window.loc[(in_window["timestamp"].dt.minute == 0) & (in_window["timestamp"].dt.second == 0) & (in_window["timestamp"].dt.microsecond == 0)]
+            unique_slots = int(aligned["timestamp"].nunique())
+            duplicate_rows = int(aligned.duplicated(["timestamp"], keep="first").sum())
+            conflicting = int((aligned.groupby("timestamp")["value"].nunique() > 1).sum())
+            missing_slots = window_hours - unique_slots
+            coverage = 100.0 * unique_slots / window_hours
+            if start is None or aligned.empty:
+                status = "No observations in available window"
+            elif missing_slots == 0 and duplicate_rows == 0 and conflicting == 0:
+                status = "Complete hourly coverage in window"
+            else:
+                status = "Incomplete or requires duplicate review"
+            rows.append({
+                "Station": station, "Pollutant": pollutant,
+                "Window start (as supplied)": start.strftime("%Y-%m-%d %H:%M") if start is not None else "—",
+                "Window end (as supplied)": end.strftime("%Y-%m-%d %H:%M") if end is not None else "—",
+                "Expected hourly slots": window_hours,
+                "Unique aligned hourly observations": unique_slots,
+                "Missing hourly slots": missing_slots, "Coverage (%)": round(coverage, 1),
+                "Duplicate rows in window": duplicate_rows,
+                "Conflicting duplicate timestamps": conflicting, "Status": status,
+            })
+    return pd.DataFrame(rows)

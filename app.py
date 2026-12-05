@@ -13,7 +13,7 @@ from cpcb_excel_data import (
     build_station_summary,
     load_cpcb_observations,
 )
-from data_quality import build_observation_quality_report
+from data_quality import (build_observation_quality_report, build_recent_window_coverage_report)
 from station_metadata import build_station_metadata_audit, validate_station_metadata
 
 st.set_page_config(
@@ -265,6 +265,15 @@ with st.expander("Pre-AI data quality and station metadata audit", expanded=True
     )
     quality_report = build_observation_quality_report(observations, workbook_audit)
     st.dataframe(quality_report, use_container_width=True, hide_index=True)
+    st.markdown("**Latest available 30-day hourly completeness**")
+    recent_coverage = build_recent_window_coverage_report(observations)
+    st.dataframe(recent_coverage, use_container_width=True, hide_index=True)
+    st.caption(
+        "This is a fixed 720-slot window ending at the latest timestamp found in any workbook, "
+        "not necessarily the current 30 calendar days. Coverage counts exact hour-aligned "
+        "timestamps only; missing hours are not filled. A full-window percentage does not "
+        "verify source timezone, units, or whether CPCB values are already running averages."
+    )
     st.caption(
         "Hourly coverage is calculated only between each pollutant's first and "
         "last observed timestamps. It does not prove coverage before or after "
