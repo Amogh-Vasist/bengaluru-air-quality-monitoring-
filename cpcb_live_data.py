@@ -66,11 +66,18 @@ def _number_or_none(value):
     return number
 
 
-def _utc_hour_string(as_of=None) -> str:
-    now = pd.Timestamp(as_of) if as_of is not None else pd.Timestamp.now(tz="UTC")
+def _cpcb_hour_string(as_of=None) -> str:
+    """Format the current India-local hour in CPCB dashboard's Z-suffixed form.
+
+    The dashboard's legacy endpoint expects the India wall-clock hour, even
+    though its request field is conventionally suffixed with 'Z'. Converting
+    the timestamp to UTC shifts the requested hour by 5h30 and can query a
+    stale/nonexistent slot.
+    """
+    now = pd.Timestamp(as_of) if as_of is not None else pd.Timestamp.now(tz="Asia/Kolkata")
     if now.tzinfo is None:
         raise ValueError("as_of must be timezone-aware.")
-    now = now.tz_convert("UTC").floor("h")
+    now = now.tz_convert("Asia/Kolkata").floor("h")
     return now.strftime("%Y-%m-%dT%H:00:00Z")
 
 
@@ -139,24 +146,34 @@ class CPCBLiveClient:
     def fetch_station(self, station_id: str, as_of=None) -> dict[str, Any]:
         if not isinstance(station_id, str) or not station_id.startswith("site_"):
             raise ValueError("A CPCB station ID such as site_162 is required.")
-        date_time = _utc_hour_string(as_of)
+        date_time = _cpcb_hour_string(as_of)
         body = base64.b64encode(json.dumps(
             {"station_id": station_id, "date": date_time},
             separators=(",", ":"),
         ).encode("utf-8")).decode("ascii")
-        response = self.session.post(
-            CPCB_LIVE_PARAMETERS_URL,
-            headers=CPCB_LIVE_HEADERS,
-            cookies=CPCB_LIVE_COOKIES,
-            data=body,
-            timeout=self.timeout,
-        )
+        request_args = {
+            "headers": CPCB_LIVE_HEADERS,
+            "cookies": CPCB_LIVE_COOKIES,
+            "data": body,
+            "timeout": self.timeout,
+        }
+        try:
+            response = self.session.post(
+                CPCB_LIVE_PARAMETERS_URL, verify=True, **request_args
+            )
+        except requests.exceptions.SSLError:
+            # Some CPCB deployments have intermittently served incomplete
+            # certificate chains. Retry insecurely only for this TLS failure;
+            # normal requests always retain certificate verification.
+            response = self.session.post(
+                CPCB_LIVE_PARAMETERS_URL, verify=False, **request_args
+            )
         response.raise_for_status()
         return _decode_cpcb_response(response.content)
 
     def fetch_bengaluru(self, as_of=None) -> dict[str, Any]:
         """Fetch each configured Bengaluru station independently."""
-        requested_hour = _utc_hour_string(as_of)
+        requested_hour = _cpcb_hour_string(as_of)
         metric_rows, history_rows, station_rows = [], [], []
         for station_name, metadata in STATION_REGISTRY.items():
             station_id = metadata.get("official_station_id")
@@ -189,7 +206,7 @@ class CPCBLiveClient:
                 })
 
         return {
-            "requested_hour_utc": requested_hour,
+            "requested_hour_cpcb": requested_hour,
             "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
             "metrics": pd.DataFrame(metric_rows, columns=[
                 "Station", "Station ID", "Pollutant", "Unit", "Average", "Minimum",
