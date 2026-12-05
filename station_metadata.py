@@ -35,7 +35,13 @@ def build_station_metadata_audit() -> list[dict]:
             "Longitude": metadata["longitude"],
             "Operational status": metadata["operational_status"],
             "Spatial modelling": (
-                "Ready" if metadata["spatial_ready"] else "Blocked: verify coordinates"
+                "Ready"
+                if (
+                    metadata.get("official_station_id")
+                    and metadata.get("latitude") is not None
+                    and metadata.get("longitude") is not None
+                )
+                else "Blocked: verify station ID and coordinates"
             ),
         }
         for station, metadata in STATION_REGISTRY.items()
