@@ -105,6 +105,21 @@ class CPCBLiveDataTests(unittest.TestCase):
         self.assertEqual((result["stations"]["Status"] == "Unavailable").sum(), 7)
         self.assertEqual(len(result["metrics"]), 1)
 
+
+    def test_ssl_error_retries_without_verification(self):
+        session = Mock()
+        payload = {"metrics": [{"name": "PM2.5", "avg": 20}]}
+        response = Mock()
+        response.content = base64.b64encode(json.dumps(payload).encode())
+        response.raise_for_status.return_value = None
+        session.post.side_effect = [requests.exceptions.SSLError("certificate"), response]
+        result = CPCBLiveClient(session=session).fetch_station(
+            "site_162", as_of="2026-12-05T10:47:00+05:30"
+        )
+        self.assertEqual(result, payload)
+        self.assertIs(session.post.call_args_list[0].kwargs["verify"], True)
+        self.assertIs(session.post.call_args_list[1].kwargs["verify"], False)
+
     def test_station_http_errors_propagate(self):
         session = Mock()
         response = Mock()
