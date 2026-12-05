@@ -1,0 +1,54 @@
+{
+  "source": "CPCB",
+  "workbooks": [
+    "Bapuji Nagar.xlsx",
+    "BTM Layout.xlsx",
+    "Hebbal.xlsx",
+    "Hombegowda Nagar.xlsx",
+    "Jayanagar.xlsx",
+    "Jigani.xlsx",
+    "Peenya.xlsx",
+    "Silk Board.xlsx"
+  ],
+  "export": {
+    "export_or_report_date": null,
+    "document_title": null,
+    "document_version_or_date": null,
+    "document_url_or_filename": null
+  },
+  "timestamps": {
+    "timezone": null,
+    "interval_label_convention": null,
+    "evidence_page_or_section": null,
+    "evidence_excerpt_or_summary": null
+  },
+  "aggregation": {
+    "source_record_cadence": null,
+    "hourly_aggregation_method": null,
+    "partial_hour_handling": null,
+    "evidence_page_or_section": null,
+    "evidence_excerpt_or_summary": null
+  },
+  "pollutants": {
+    "PM2.5": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    },
+    "PM10": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    }
+  },
+  "review": {
+    "status": "unverified",
+    "reviewed_by": null,
+    "reviewed_date": null,
+    "notes": null
+  }
+}
