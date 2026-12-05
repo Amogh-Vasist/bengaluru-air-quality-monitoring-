@@ -20,7 +20,7 @@ def valid_metadata():
             "document_version_or_date": "Version 1, 2026-10-01",
             "document_url_or_filename": "https://cpcb.nic.in/example-export-spec.pdf",
         },
-        "timestamps": {"timezone": "Asia/Kolkata", **evidence},
+        "timestamps": {"timezone": "Asia/Kolkata", "interval_label_convention": "Timestamp marks interval end", **evidence},
         "aggregation": {
             "source_record_cadence": "15-minute source records",
             "hourly_aggregation_method": "Arithmetic mean of four quarter-hour records",
