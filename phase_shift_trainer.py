@@ -30,7 +30,7 @@ def _h_step_residuals(series: pd.Series, horizon: int) -> pd.Series:
     return pd.Series(values, index=series.index).dropna()
 
 
-def evaluate_phase_shift_v1(
+def _evaluate_phase_shift_single_fold(
     observations: pd.DataFrame,
     *,
     manifest: dict,
@@ -42,6 +42,8 @@ def evaluate_phase_shift_v1(
     min_fit_rows=24,
     alpha=10.0,
     max_total_abs_weight=0.6,
+    _split_index=None,
+    _fold_id=1,
 ):
     """Fit empirical residual couplings on the first time block and test later.
 
@@ -91,7 +93,10 @@ def evaluate_phase_shift_v1(
     times = pd.DatetimeIndex(sorted(frame["timestamp"].unique()))
     if len(times) < min_train_timestamps + 2:
         raise ValueError("Insufficient timestamps for chronological model evaluation.")
-    split_at = int(np.floor(len(times) * (1.0 - test_fraction)))
+    split_at = (
+        int(_split_index) if _split_index is not None
+        else int(np.floor(len(times) * (1.0 - test_fraction)))
+    )
     if split_at < min_train_timestamps or split_at >= len(times):
         raise ValueError("Chronological split leaves too few training/test timestamps.")
     train_end = times[split_at - 1]
@@ -165,7 +170,7 @@ def evaluate_phase_shift_v1(
                             max_total_abs_weight=max_total_abs_weight,
                         )
 
-                model_key = f"{target}|{pollutant}|{int(horizon)}h"
+                model_key = f"fold_{_fold_id}|{target}|{pollutant}|{int(horizon)}h"
                 fitted_models[model_key] = {
                     "target_station": target,
                     "pollutant": pollutant,
@@ -222,6 +227,7 @@ def evaluate_phase_shift_v1(
                 baseline_metrics = regression_metrics(actuals, baseline_predictions)
                 phase_metrics = regression_metrics(actuals, phase_predictions)
                 common = {
+                    "Fold": int(_fold_id),
                     "Station": target,
                     "Pollutant": pollutant,
                     "Horizon (hours)": int(horizon),
@@ -265,5 +271,107 @@ def evaluate_phase_shift_v1(
         "models": fitted_models,
         "training_end": train_end,
         "test_start": test_start,
+        "status": "offline_evaluation_only_not_a_live_forecaster",
+        "fold_id": int(_fold_id),
+    }
+
+
+
+def evaluate_phase_shift_v1(
+    observations: pd.DataFrame,
+    *,
+    manifest: dict,
+    horizons=(1, 6, 24),
+    test_fraction=0.2,
+    fold_count=3,
+    min_train_timestamps=72,
+    max_lag_hours=6,
+    min_lag_pairs=24,
+    min_fit_rows=24,
+    alpha=10.0,
+    max_total_abs_weight=0.6,
+):
+    """Evaluate disjoint test windows with expanding training history.
+
+    The final test_fraction of unique timestamps is reserved for evaluation
+    and partitioned into fold_count consecutive, non-overlapping windows.
+    Each fold trains only on timestamps before its test window; later folds
+    receive a larger training history. All lag selection and coupling fits are
+    repeated independently inside each fold. Metrics include a fold identifier.
+    """
+    if not isinstance(fold_count, int) or fold_count < 2:
+        raise ValueError("fold_count must be an integer of at least 2.")
+    if not 0 < test_fraction < 0.5:
+        raise ValueError("test_fraction must be between 0 and 0.5.")
+    missing = REQUIRED_COLUMNS.difference(observations.columns)
+    if missing:
+        raise ValueError("Missing required columns: " + ", ".join(sorted(missing)))
+    timestamps = pd.to_datetime(observations["timestamp"], errors="coerce")
+    if timestamps.isna().any():
+        raise ValueError("Null or invalid timestamps found.")
+    times = pd.DatetimeIndex(sorted(timestamps.unique()))
+    if len(times) < min_train_timestamps + 2 * fold_count:
+        raise ValueError(
+            "Insufficient timestamps for the requested expanding-window folds."
+        )
+    first_test = int(np.floor(len(times) * (1.0 - test_fraction)))
+    if first_test < min_train_timestamps:
+        raise ValueError("Initial training window is shorter than min_train_timestamps.")
+    boundaries = np.linspace(first_test, len(times), fold_count + 1, dtype=int)
+    if np.any(np.diff(boundaries) < 2):
+        raise ValueError("Each evaluation fold must contain at least two timestamps.")
+
+    all_metrics = []
+    all_models = {}
+    fold_summaries = []
+    for fold_index in range(fold_count):
+        split_index = int(boundaries[fold_index])
+        end_exclusive = int(boundaries[fold_index + 1])
+        fold_end = times[end_exclusive - 1]
+        prefix = observations.loc[timestamps <= fold_end].copy()
+        result = _evaluate_phase_shift_single_fold(
+            prefix,
+            manifest=manifest,
+            horizons=horizons,
+            test_fraction=test_fraction,
+            min_train_timestamps=min_train_timestamps,
+            max_lag_hours=max_lag_hours,
+            min_lag_pairs=min_lag_pairs,
+            min_fit_rows=min_fit_rows,
+            alpha=alpha,
+            max_total_abs_weight=max_total_abs_weight,
+            _split_index=split_index,
+            _fold_id=fold_index + 1,
+        )
+        if not result["metrics"].empty:
+            all_metrics.append(result["metrics"])
+        all_models.update(result["models"])
+        fold_summaries.append({
+            "fold": fold_index + 1,
+            "training_end": result["training_end"].isoformat(),
+            "test_start": result["test_start"].isoformat(),
+            "test_end": fold_end.isoformat(),
+            "training_timestamps": split_index,
+            "test_timestamps": end_exclusive - split_index,
+        })
+
+    metrics = (
+        pd.concat(all_metrics, ignore_index=True)
+        if all_metrics else pd.DataFrame()
+    )
+    if metrics.empty:
+        raise ValueError("No eligible forecasts were evaluated in any fold.")
+    verified_manifest = dict(result["manifest"])
+    verified_manifest["evaluation"] = (
+        f"expanding-window rolling-origin; {fold_count} disjoint folds "
+        f"within final {test_fraction:.0%} chronological holdout"
+    )
+    return {
+        "manifest": verified_manifest,
+        "metrics": metrics,
+        "models": all_models,
+        "training_end": pd.Timestamp(fold_summaries[-1]["training_end"]),
+        "test_start": pd.Timestamp(fold_summaries[0]["test_start"]),
+        "folds": fold_summaries,
         "status": "offline_evaluation_only_not_a_live_forecaster",
     }
