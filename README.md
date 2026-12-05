@@ -34,6 +34,22 @@ Streamlit multipage navigation to open **Phase-Shift AI** for a visual summary
 of the model and its current readiness. That page is a status/methodology view,
 not a live prediction interface.
 
+## CPCB live station feed
+
+The Streamlit app has a separate, manually refreshed CPCB live-data panel.
+It queries the public CPCB dashboard's station-parameter endpoint for the
+eight configured Bengaluru station IDs and shows per-station success/failure,
+the metric values returned by CPCB, CPCB's reported update time, and recent
+chart points when available.
+
+The dashboard endpoint is browser-facing and is not a versioned public API
+contract. The connector validates its response shape and fails per station
+rather than substituting another source. The live panel is deliberately
+separate from the historical workbook data. CPCB dashboard metrics may be
+aggregated/provisional; they are not assumed to be raw 15-minute observations
+and are not yet used for AQI recomputation, rolling-window preparation, or
+model training. See [the live-feed integration notes](docs/cpcb_live_station_feed.md).
+
 ## Data integrity and station geometry
 
 - The supplied CPCB workbooks are the only air-quality measurement source.
