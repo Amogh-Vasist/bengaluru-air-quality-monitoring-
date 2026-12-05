@@ -34,12 +34,12 @@ Do not apply another 24-hour rolling mean to a series that is already a running 
 2. Record the document title, issuing organisation, publication/version date, page or section, and a stable URL or local filename.
 3. Quote or paraphrase only the sentence that establishes each field. If the document does not establish a field, leave it unresolved.
 4. Record separate evidence for timezone, aggregation and value semantics. One source may support more than one field, but explain which statement supports each.
-5. Fill `config/cpcb_export_metadata.json` from the example template. Keep unresolved fields null; do not replace them with guesses.
-6. Have the evidence reviewed before using the values in a model experiment manifest.
+5. Fill `config/cpcb_export_metadata.json` from the example template, including timestamp interval-label convention and evidence for both PM pollutants. Keep unresolved fields null; do not replace them with guesses.
+6. Have the evidence reviewed before setting review status to `verified`. The runner now rejects unreviewed or incomplete metadata and reads the manifest from this JSON file.
 
 ## Current project status
 
-The workbook forensic audit can report sheet structure, header labels, nearby unit text, Excel properties, formulas and observed timestamp spacing. It cannot infer timezone or the measurement averaging window. The experiment runner's required metadata arguments are operator assertions; supplying plausible-looking text is not verification.
+The workbook forensic audit can report sheet structure, header labels, nearby unit text, Excel properties, formulas and observed timestamp spacing. It cannot infer timezone or the measurement averaging window. The experiment runner requires a completed evidence-backed JSON record; command-line text assertions are no longer accepted.
 
 Until evidence is recorded and reviewed:
 

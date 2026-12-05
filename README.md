@@ -85,11 +85,12 @@ The repository now contains:
 - `phase_shift.py`: shared lag, coupling, baseline and metric primitives.
 
 The new pipeline has **not** been run on the CPCB workbooks and does not
-publish live or road-level forecasts. It requires an explicit experiment
-manifest confirming source timezone, export aggregation and whether PM
-values are hourly concentrations or already-running averages. It rejects
-unknown semantics, duplicate keys, negative values and non-hour-aligned
-timestamps. No second rolling average is applied automatically.
+publish live or road-level forecasts. It requires a reviewed CPCB metadata
+JSON record with source-document evidence for timezone, timestamp interval
+convention, export aggregation, and PM2.5/PM10 units and value semantics. The
+runner rejects incomplete or unreviewed metadata, duplicate keys, negative
+values and non-hour-aligned timestamps. No second rolling average is applied
+automatically.
 
 Wind-based physical delays remain disabled until verified wind observations
 with approved provenance, units and timestamps are available. The initial

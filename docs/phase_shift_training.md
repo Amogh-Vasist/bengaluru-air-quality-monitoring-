@@ -94,20 +94,24 @@ block, calculate AQI, train on road labels, or create a live prediction API.
 
 ## Reproducible command-line evaluation
 
-After (and only after) the CPCB export timezone, aggregation procedure and
-pollutant value semantics have been verified from source documentation, run:
+After verifying the exact CPCB export documentation, copy
+`config/cpcb_export_metadata.example.json` to
+`config/cpcb_export_metadata.json`. Complete every required field, attach
+page/section evidence for timezone, timestamp interval convention, aggregation,
+and both PM pollutants, then set review status to `verified` only after an
+actual evidence review. The runner validates this record and rejects missing,
+placeholder, invalid-timezone, or unreviewed metadata.
+
+Run:
 
 ```bash
-python scripts/run_phase_shift_v1.py \
-  --source-timezone "Asia/Kolkata" \
-  --hourly-aggregation "<documented CPCB export/hourly aggregation method>" \
-  --value-semantics "<documented meaning of the PM values>" \
-  --horizons 1,6,24
+python scripts/run_phase_shift_v1.py --metadata-file config/cpcb_export_metadata.json --horizons 1,6,24
 ```
 
-The example timezone is not a claim that the supplied workbook timestamps
-have been confirmed as IST. Replace all three manifest values with verified
-source facts; do not copy placeholder text into an experiment.
+The template intentionally contains null fields and is not a valid experiment
+record. Do not fill fields from assumptions or copy generic CPCB AQI windows
+as evidence of workbook value semantics. The runner records the evidence
+references and reviewed metadata in the output experiment manifest.
 
 The runner rechecks workbook diagnostics and blocks on missing spatial-network
 stations, conflicting duplicate groups, invalid/non-numeric/negative source

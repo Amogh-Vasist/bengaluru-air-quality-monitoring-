@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from cpcb_excel_data import EXPECTED_STATION_FILES, load_cpcb_observations
+from cpcb_export_metadata import CPCBMetadataError, load_verified_cpcb_metadata
 from data_quality import build_observation_quality_report
 from phase_shift_network import SPATIAL_STATION_NAMES
 from phase_shift_experiments import build_experiment_manifest
@@ -127,16 +128,11 @@ def save_evaluation_artifacts(result: dict, quality: pd.DataFrame, output_dir: P
 def main(argv=None, *, project_root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--source-timezone", required=True,
-        help="Timezone confirmed from CPCB export documentation, e.g. Asia/Kolkata.",
-    )
-    parser.add_argument(
-        "--hourly-aggregation", required=True,
-        help="Documented CPCB export interval and hourly aggregation procedure.",
-    )
-    parser.add_argument(
-        "--value-semantics", required=True,
-        help="Document whether values are raw hourly concentrations or running averages.",
+        "--metadata-file", default="config/cpcb_export_metadata.json",
+        help=(
+            "Reviewed CPCB export metadata JSON with source-document evidence. "
+            "Start from config/cpcb_export_metadata.example.json."
+        ),
     )
     parser.add_argument("--horizons", type=parse_horizons, default=(1, 6, 24))
     parser.add_argument("--test-fraction", type=float, default=0.2)
@@ -154,6 +150,23 @@ def main(argv=None, *, project_root: Path | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = Path(project_root) if project_root is not None else Path(__file__).resolve().parents[1]
+    metadata_path = Path(args.metadata_file)
+    if not metadata_path.is_absolute():
+        metadata_path = root / metadata_path
+    try:
+        verified_metadata = load_verified_cpcb_metadata(metadata_path)
+    except CPCBMetadataError as exc:
+        parser.error(f"CPCB export metadata gate blocked evaluation: {exc}")
+
+    expected_workbooks = set(EXPECTED_STATION_FILES.values())
+    supplied_workbooks = set(verified_metadata["input_files"])
+    if supplied_workbooks != expected_workbooks:
+        missing = sorted(expected_workbooks - supplied_workbooks)
+        unexpected = sorted(supplied_workbooks - expected_workbooks)
+        parser.error(
+            "CPCB metadata workbook list must match all eight repository workbooks. "
+            f"Missing: {missing}; unexpected: {unexpected}."
+        )
     observations, workbook_audit, _ = load_cpcb_observations(root)
     quality = build_observation_quality_report(observations, workbook_audit)
     issues = validate_cpcb_inputs(observations, workbook_audit, quality)
@@ -161,13 +174,15 @@ def main(argv=None, *, project_root: Path | None = None) -> int:
         parser.error("CPCB data-quality gates blocked evaluation: " + " ".join(issues))
 
     manifest = build_experiment_manifest(
-        source_timezone=args.source_timezone,
-        hourly_aggregation=args.hourly_aggregation,
-        value_semantics=args.value_semantics,
+        source_timezone=verified_metadata["source_timezone"],
+        hourly_aggregation=verified_metadata["hourly_aggregation"],
+        value_semantics=verified_metadata["value_semantics"],
         input_files=[
             EXPECTED_STATION_FILES[name] for name in SPATIAL_STATION_NAMES
         ],
     )
+    manifest["metadata_evidence"] = verified_metadata["metadata_evidence"]
+    manifest["metadata_evidence"]["workbooks"] = verified_metadata["input_files"]
     result = evaluate_phase_shift_v1(
         observations,
         manifest=manifest,
