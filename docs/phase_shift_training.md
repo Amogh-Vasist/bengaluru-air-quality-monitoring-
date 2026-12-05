@@ -65,12 +65,15 @@ For each pollutant and horizon, the evaluator:
    references are left missing.
 3. Estimates non-negative empirical source-to-target lags using training
    residuals only.
-4. Fits ridge residual couplings on the training block with a fixed L1
+4. For horizon h, retains only source residual lags L >= h, because shorter
+   lags would require a source observation after the forecast issue time.
+5. Fits ridge residual couplings on the training block with a fixed L1
    influence cap.
-5. Evaluates persistence and Phase-Shift residual correction on the later
-   test block.
-6. Uses a source residual only if its timestamp is no later than the forecast
-   issue time. It never reads future source observations for a test forecast.
+6. Evaluates persistence, 24-hour seasonal-naive (when temporally available),
+   and Phase-Shift residual correction on the later test block. Persistence and
+   Phase-Shift use identical target timestamps.
+7. Rechecks at inference that every source residual timestamp is no later
+   than the forecast issue time. It never reads future source observations.
 
 The evaluator reports source-unit MAE/RMSE, evaluated sample count, coverage,
 training design size and mean number of spatial terms used. It returns fitted
