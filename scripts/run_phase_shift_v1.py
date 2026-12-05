@@ -81,7 +81,7 @@ def validate_cpcb_inputs(
             ("Non-hour-aligned timestamps", "non-hour-aligned timestamps"),
             ("Negative values", "negative values"),
             ("Conflicting duplicate timestamps", "conflicting duplicate timestamps"),
-            ("Values > 1000 µg/m³ (review)", "extreme values (>1000; manual review)"),
+            ("Values > 1000 (source units; review)", "extreme values (>1000; manual review)"),
         ):
             if column in quality:
                 count = int(pd.to_numeric(
