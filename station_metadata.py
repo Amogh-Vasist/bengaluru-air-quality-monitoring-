@@ -1,9 +1,6 @@
 """Explicit workbook station registry; no unverified coordinates are invented."""
 from __future__ import annotations
 
-from cpcb_excel_data import EXPECTED_STATION_FILES
-
-
 # Names are the workbook labels supplied for this project. The workbook label
 # alone does not establish an official CPCB/KSPCB station ID, operator,
 # operational status, or verified coordinates. BTM Layout is intentionally
