@@ -34,7 +34,7 @@ def valid_metadata():
                 "averaging_window": "clock-hour interval",
                 **evidence,
             }
-            for name in ("PM2.5", "PM10")
+            for name in ("PM2.5", "PM10", "NO2", "SO2", "CO", "O3", "NH3", "Pb")
         },
         "review": {
             "status": "verified",
@@ -79,7 +79,7 @@ class CPCBExportMetadataTests(unittest.TestCase):
 
     def test_missing_pollutant_is_blocked(self):
         metadata = valid_metadata()
-        del metadata["pollutants"]["PM10"]
+        del metadata["pollutants"]["O3"]
         with self.assertRaises(CPCBMetadataError):
             validate_cpcb_export_metadata(metadata)
 
