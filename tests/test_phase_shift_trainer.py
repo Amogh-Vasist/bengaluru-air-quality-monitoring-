@@ -47,6 +47,33 @@ class PhaseShiftTrainerTests(unittest.TestCase):
             phase["Evaluated forecasts"].tolist(),
         )
 
+    def test_cross_fold_summary_reports_paired_skill_and_pooled_metrics(self):
+        result = evaluate_phase_shift_v1(
+            self.frame, manifest=self.manifest, horizons=(1,),
+            min_train_timestamps=48, min_lag_pairs=24, min_fit_rows=12,
+        )
+        metrics = result["metrics"]
+        phase = metrics.query("Model == 'phase_shift_empirical'")
+        persistence = metrics.query("Model == 'persistence'")
+        self.assertEqual(
+            phase["MAE skill vs persistence (%)"].notna().sum(), len(phase)
+        )
+        self.assertTrue(
+            metrics.loc[metrics["Model"] == "seasonal_naive_24h",
+                        "MAE skill vs persistence (%)"].isna().all()
+        )
+        summary = result["fold_summary"]
+        phase_summary = summary.query("Model == 'phase_shift_empirical'")
+        self.assertEqual(phase_summary["Folds evaluated"].min(), 3)
+        self.assertEqual(
+            phase_summary["Evaluated forecasts"].tolist(),
+            persistence.groupby(
+                ["Station", "Pollutant", "Horizon (hours)"]
+            )["Evaluated forecasts"].sum().tolist(),
+        )
+        self.assertTrue(phase_summary["MAE skill vs persistence (%)"].notna().all())
+        self.assertTrue((phase_summary["Evaluation coverage (%)"] <= 100).all())
+
     def test_fitted_lags_must_be_available_at_forecast_issue_time(self):
         result = evaluate_phase_shift_v1(
             self.frame, manifest=self.manifest, horizons=(6,),
