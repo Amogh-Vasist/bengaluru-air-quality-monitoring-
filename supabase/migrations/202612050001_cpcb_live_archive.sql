@@ -53,4 +53,5 @@ revoke all on public.cpcb_live_metric_snapshots from anon, authenticated;
 revoke all on public.cpcb_live_chart_points from anon, authenticated;
 grant all on public.cpcb_live_metric_snapshots to service_role;
 grant all on public.cpcb_live_chart_points to service_role;
-grant usage, select on all sequences in schema public to service_role;
+grant usage, select on sequence public.cpcb_live_metric_snapshots_id_seq to service_role;
+grant usage, select on sequence public.cpcb_live_chart_points_id_seq to service_role;
