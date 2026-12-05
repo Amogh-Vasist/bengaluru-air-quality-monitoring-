@@ -90,11 +90,20 @@ def _parse_sheet(raw, station):
     timestamps = pd.to_datetime(date_values, dayfirst=True, errors="coerce")
 
     pieces = []
+    diagnostics = []
     for pollutant, aliases in POLLUTANT_ALIASES.items():
         pos = next((i for i, value in enumerate(header_values) if _is_pollutant_header(value, pollutant)), None)
         if pos is None:
             continue
-        values = pd.to_numeric(data.iloc[:, pos], errors="coerce")
+        raw_values = data.iloc[:, pos]
+        values = pd.to_numeric(raw_values, errors="coerce")
+        invalid_timestamps = int((data.iloc[:, date_pos].notna() & timestamps.isna()).sum())
+        non_numeric_values = int((raw_values.notna() & values.isna()).sum())
+        negative_values = int((values < 0).sum())
+        diagnostics.append(
+            f"{pollutant}: invalid timestamps={invalid_timestamps}, "
+            f"non-numeric={non_numeric_values}, negative={negative_values}"
+        )
         part = pd.DataFrame({
             "station": station,
             "timestamp": timestamps,
@@ -105,9 +114,16 @@ def _parse_sheet(raw, station):
         if not part.empty:
             pieces.append(part)
 
+    diagnostic_text = "; ".join(diagnostics)
     if not pieces:
-        return None, "Header found, but no numeric PM observations parsed"
-    return pd.concat(pieces, ignore_index=True), "Parsed measured PM observations"
+        return None, (
+            "Header found, but no numeric PM observations parsed"
+            + (f"; {diagnostic_text}" if diagnostic_text else "")
+        )
+    return pd.concat(pieces, ignore_index=True), (
+        "Parsed measured PM observations"
+        + (f"; {diagnostic_text}" if diagnostic_text else "")
+    )
 
 
 def load_cpcb_observations(root=None):
@@ -138,12 +154,24 @@ def load_cpcb_observations(root=None):
                     messages.append(f"{sheet}: {status}")
             if station_parts:
                 station_data = pd.concat(station_parts, ignore_index=True)
+                duplicate_keys = ["station", "timestamp", "pollutant"]
+                duplicate_rows = int(
+                    station_data.duplicated(duplicate_keys, keep="first").sum()
+                )
+                conflicting_duplicate_groups = int(
+                    (
+                        station_data.groupby(duplicate_keys)["value"].nunique()
+                        > 1
+                    ).sum()
+                )
                 observations.append(station_data)
                 audit.append({
                     "Station": station,
                     "Workbook": filename,
                     "Status": "Parsed",
                     "Rows": len(station_data),
+                    "Duplicate rows removed from dashboard view": duplicate_rows,
+                    "Conflicting duplicate groups": conflicting_duplicate_groups,
                     "Latest observation (IST)": station_data["timestamp"].max().strftime("%d %b %Y %H:%M"),
                     "Details": "; ".join(messages),
                 })
