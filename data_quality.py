@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import pandas as pd
 
-from cpcb_excel_data import EXPECTED_STATION_FILES
+from cpcb_excel_data import EXPECTED_STATION_FILES, POLLUTANT_ALIASES
 
 REQUIRED_COLUMNS = {"station", "timestamp", "pollutant", "value"}
-POLLUTANTS = ("PM2.5", "PM10")
+POLLUTANTS = tuple(POLLUTANT_ALIASES)
 
 
 def _audit_count(value) -> int:
@@ -20,7 +20,7 @@ def build_observation_quality_report(
     observations: pd.DataFrame,
     workbook_audit: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Return one diagnostic row per expected station and PM pollutant.
+    """Return one diagnostic row per expected station and CPCB AQI pollutant.
 
     Coverage is measured only between the first and last valid observation.
     The >1000 outlier flag is a review heuristic in source units; it does not
