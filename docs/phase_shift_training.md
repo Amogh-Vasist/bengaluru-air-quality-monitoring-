@@ -77,6 +77,32 @@ training design size and mean number of spatial terms used. It returns fitted
 lag/coupling metadata for audit. It does not tune hyperparameters on the test
 block, calculate AQI, train on road labels, or create a live prediction API.
 
+## Reproducible command-line evaluation
+
+After (and only after) the CPCB export timezone, aggregation procedure and
+pollutant value semantics have been verified from source documentation, run:
+
+```bash
+python scripts/run_phase_shift_v1.py \
+  --source-timezone "Asia/Kolkata" \
+  --hourly-aggregation "<documented CPCB export/hourly aggregation method>" \
+  --value-semantics "<documented meaning of the PM values>" \
+  --horizons 1,6,24
+```
+
+The example timezone is not a claim that the supplied workbook timestamps
+have been confirmed as IST. Replace all three manifest values with verified
+source facts; do not copy placeholder text into an experiment.
+
+The runner rechecks workbook diagnostics and blocks on missing spatial-network
+stations, conflicting duplicate groups, invalid/non-numeric/negative source
+rows, non-hour-aligned timestamps and extreme values requiring manual review.
+It writes four artifacts under `artifacts/phase_shift_v1/`:
+`phase_shift_metrics.csv`, `data_quality.csv`,
+`model_diagnostics.json` and `experiment_manifest.json`. These are
+offline held-out evaluation results and model diagnostics, not a live forecast
+or a deployable prediction service.
+
 ## Current limitations and safeguards
 
 - The evaluator is an offline research experiment, not a production forecaster.
