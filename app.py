@@ -8,6 +8,7 @@ from streamlit_folium import st_folium
 
 from bengaluru_roads import identify_road_at_point
 from cpcb_live_data import CPCBLiveClient
+from supabase_live_store import SupabaseLiveStoreError, store_from_config
 from november_model import run_november_model_experiment
 from cpcb_workbook_audit import build_cpcb_workbook_audit
 from cpcb_excel_data import (
@@ -148,6 +149,23 @@ if st.button("Fetch / refresh CPCB live readings", key="fetch_cpcb_live_readings
         with st.spinner("Requesting live station metrics from CPCB..."):
             st.session_state["cpcb_live_result"] = CPCBLiveClient().fetch_bengaluru()
         st.session_state.pop("cpcb_live_error", None)
+        try:
+            live_store = store_from_config(st.secrets.get("supabase", {}))
+            if live_store is None:
+                st.session_state["cpcb_live_archive_result"] = None
+                st.session_state["cpcb_live_archive_error"] = (
+                    "Manual cloud archiving is not configured. Add the Supabase "
+                    "URL and service-role key in Streamlit Community Cloud Secrets."
+                )
+            else:
+                st.session_state["cpcb_live_archive_result"] = (
+                    live_store.save_fetch_result(
+                        st.session_state["cpcb_live_result"], capture_source="manual"
+                    )
+                )
+                st.session_state.pop("cpcb_live_archive_error", None)
+        except SupabaseLiveStoreError as exc:
+            st.session_state["cpcb_live_archive_error"] = str(exc)
     except Exception as exc:
         st.session_state["cpcb_live_error"] = (
             f"{type(exc).__name__}: {exc}"
@@ -157,6 +175,16 @@ if st.session_state.get("cpcb_live_error"):
     st.warning(
         "The CPCB live feed could not be loaded: "
         + st.session_state["cpcb_live_error"]
+    )
+
+if st.session_state.get("cpcb_live_archive_error"):
+    st.info(st.session_state["cpcb_live_archive_error"])
+elif st.session_state.get("cpcb_live_archive_result"):
+    archive_result = st.session_state["cpcb_live_archive_result"]
+    st.success(
+        "Saved to private Supabase cloud archive: "
+        f"{archive_result['metric_snapshots']} metric snapshots and "
+        f"{archive_result['chart_points']} chart points."
     )
 
 live_result = st.session_state.get("cpcb_live_result")
@@ -209,7 +237,9 @@ else:
 st.caption(
     "Source: CPCB public dashboard endpoint. Values are shown as returned by "
     "CPCB and may be provisional or aggregated. They are not assumed to be raw "
-    "15-minute observations and are not fed into the AQI or AI pipelines."
+    "15-minute observations and are not yet fed into the AQI or Phase-Shift "
+    "training pipeline. Cloud storage preserves the source response; it does "
+    "not certify its timestamp or averaging semantics."
 )
 
 
