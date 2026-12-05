@@ -69,10 +69,10 @@ def build_observation_quality_report(
             )
             conflicting_count = max(
                 conflicting_count,
-                int(
+                _audit_count(
                     workbook_row.get(
                         f"{pollutant} conflicting duplicate groups", 0
-                    ) or 0
+                    )
                 ),
             )
             non_hourly_count = int(
