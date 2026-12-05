@@ -96,9 +96,12 @@ For every chronological fold and pollutant:
 
 ## 8. Validation
 
-Use expanding-window or rolling-origin evaluation; never random shuffling. Compare persistence, seasonal naive (when valid), local autoregression, and Phase-Shift. Report MAE and RMSE separately by station, pollutant and horizon, along with sample counts, coverage, bias and improvement (including negative improvement) over the local baseline. Examine high-pollution episodes only when sample size supports it.
+Use expanding-window rolling-origin evaluation with disjoint chronological
+test windows; never random shuffling. The implemented evaluator partitions
+the final holdout into multiple windows and refits lags/couplings per fold. Compare persistence, seasonal naive (when valid), local autoregression, and Phase-Shift. Report MAE and RMSE separately by station, pollutant and horizon, along with sample counts, coverage, bias and improvement (including negative improvement) over the local baseline. Examine high-pollution episodes only when sample size supports it.
 
-Require repeatable improvement over multiple chronological windows without unacceptable station-specific degradation. A single split is not evidence. One month of hourly data is a prototype dataset, not enough to establish robust generalisation or commercial readiness.
+Require repeatable improvement over multiple chronological windows without unacceptable station-specific degradation. Report each fold separately and inspect variability; a single split is not
+evidence. One month of hourly data is a prototype dataset, not enough to establish robust generalisation or commercial readiness.
 
 ## 9. Uncertainty and dashboard gates
 
