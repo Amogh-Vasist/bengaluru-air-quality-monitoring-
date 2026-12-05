@@ -86,6 +86,24 @@ class CPCBLiveDataTests(unittest.TestCase):
         })
         self.assertEqual(kwargs["cookies"], {"ccr_public": "A"})
 
+
+    def test_bengaluru_fetch_keeps_station_failures_isolated(self):
+        session = Mock()
+        payload = {"metrics": [{"name": "PM2.5", "avg": "21.0"}]}
+        response = Mock()
+        response.content = base64.b64encode(json.dumps(payload).encode())
+        response.raise_for_status.return_value = None
+        session.post.side_effect = [response] + [
+            requests.HTTPError("station unavailable") for _ in range(7)
+        ]
+        result = CPCBLiveClient(session=session).fetch_bengaluru(
+            as_of="2026-12-05T10:47:00+05:30"
+        )
+        self.assertEqual(len(result["stations"]), 8)
+        self.assertEqual(result["stations"].iloc[0]["Status"], "Data returned")
+        self.assertEqual((result["stations"]["Status"] == "Unavailable").sum(), 7)
+        self.assertEqual(len(result["metrics"]), 1)
+
     def test_station_http_errors_propagate(self):
         session = Mock()
         response = Mock()
