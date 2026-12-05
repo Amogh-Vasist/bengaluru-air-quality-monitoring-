@@ -174,8 +174,9 @@ with st.expander("Pre-AI data quality and station metadata audit", expanded=True
     )
     metadata_issues = validate_station_metadata()
     st.warning(
-        f"Spatial modelling is blocked for {len(metadata_issues)} station "
-        "records until official station IDs and coordinates are verified. "
+        f"There are {len(metadata_issues)} unresolved station metadata items. "
+        "Spatial modelling remains blocked until official station IDs and "
+        "coordinates are verified. "
         "BTM Layout remains included; no coordinates have been guessed."
     )
 
