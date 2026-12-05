@@ -59,8 +59,8 @@ class CPCBAQIWindowTests(unittest.TestCase):
         self.assertIsNone(result["PM2.5"]["concentration"])
 
     def test_8_hour_pollutant_uses_complete_eight_hour_mean(self):
-        rows = hourly_rows("CO", [0.5] * 8, start="2026-11-01 10:00")
-        older = hourly_rows("CO", [0.4] * 8, start="2026-11-01 02:00")
+        rows = hourly_rows("CO", [0.5] * 8, start="2026-11-01 11:00")
+        older = hourly_rows("CO", [0.4] * 8, start="2026-11-01 03:00")
         rows = pd.concat([older, rows], ignore_index=True)
         result = build_cpcb_pollutant_windows(
             rows, station="BTM Layout",
