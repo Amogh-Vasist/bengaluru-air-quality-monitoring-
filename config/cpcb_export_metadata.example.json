@@ -43,6 +43,48 @@
       "averaging_window": null,
       "evidence_page_or_section": null,
       "evidence_excerpt_or_summary": null
+    },
+    "NO2": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    },
+    "SO2": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    },
+    "CO": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    },
+    "O3": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    },
+    "NH3": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
+    },
+    "Pb": {
+      "unit": null,
+      "value_semantics": null,
+      "averaging_window": null,
+      "evidence_page_or_section": null,
+      "evidence_excerpt_or_summary": null
     }
   },
   "review": {
