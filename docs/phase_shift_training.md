@@ -59,8 +59,9 @@ whether PM values are hourly concentrations or CPCB running averages, and
 whether the source timestamps are local time or another timezone.
 
 For each pollutant and horizon, the evaluator:
-1. Sorts the six-station observations by timestamp and reserves the final
-   chronological block for testing.
+1. Sorts observations by timestamp and reserves the final 20% of unique
+   timestamps for evaluation, partitioned into three disjoint test windows.
+   Training history expands before each successive window.
 2. Creates exact-reference residuals (R_h(t)=Y(t)-Y(t-h)); missing
    references are left missing.
 3. Estimates non-negative empirical source-to-target lags using training
@@ -70,13 +71,15 @@ For each pollutant and horizon, the evaluator:
 5. Fits ridge residual couplings on the training block with a fixed L1
    influence cap.
 6. Evaluates persistence, 24-hour seasonal-naive (when temporally available),
-   and Phase-Shift residual correction on the later test block. Persistence and
-   Phase-Shift use identical target timestamps.
+   and Phase-Shift residual correction separately in each test window.
+   Persistence and Phase-Shift use identical target timestamps within a fold.
 7. Rechecks at inference that every source residual timestamp is no later
    than the forecast issue time. It never reads future source observations.
 
 The evaluator reports source-unit MAE/RMSE, evaluated sample count, coverage,
-training design size and mean number of spatial terms used. It returns fitted
+training design size and mean number of spatial terms used, with a fold ID and
+training/test dates. Test windows do not overlap; lag selection and coupling
+fits are repeated from scratch for each fold. It returns fitted
 lag/coupling metadata for audit. It does not tune hyperparameters on the test
 block, calculate AQI, train on road labels, or create a live prediction API.
 
