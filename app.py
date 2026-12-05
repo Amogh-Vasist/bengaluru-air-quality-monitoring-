@@ -161,7 +161,7 @@ if st.session_state.get("cpcb_live_error"):
 live_result = st.session_state.get("cpcb_live_result")
 if live_result:
     st.caption(
-        f"Requested CPCB dashboard hour (UTC): {live_result['requested_hour_utc']} · "
+        f"CPCB requested hour (India local clock): {live_result['requested_hour_cpcb']} · "
         f"Retrieved: {live_result['retrieved_at_utc']}"
     )
     st.subheader("Station connection status")
