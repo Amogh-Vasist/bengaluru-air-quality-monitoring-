@@ -18,6 +18,12 @@ EXPECTED_STATION_FILES = {
 POLLUTANT_ALIASES = {
     "PM2.5": {"pm25", "pm2 5", "pm 2 5", "pm2.5", "pm 2.5", "pm2.5 ug m3", "pm 2.5 ug m3", "pm2 5 ug m3", "pm25 ug m3"},
     "PM10": {"pm10", "pm 10", "pm10 ug m3"},
+    "NO2": {"no2", "no 2", "nitrogen dioxide", "no2 ug m3", "no 2 ug m3"},
+    "SO2": {"so2", "so 2", "sulphur dioxide", "sulfur dioxide", "so2 ug m3", "so 2 ug m3"},
+    "CO": {"co", "carbon monoxide", "co mg m3", "co mg m 3"},
+    "O3": {"o3", "o 3", "ozone", "o3 ug m3", "o 3 ug m3"},
+    "NH3": {"nh3", "nh 3", "ammonia", "nh3 ug m3", "nh 3 ug m3"},
+    "Pb": {"pb", "lead", "pb ug m3", "pb mg m3"},
 }
 DATE_ALIASES = {"date", "datetime", "date time", "timestamp", "to date", "end time"}
 TIME_ALIASES = {"time", "hour"}
@@ -37,13 +43,22 @@ def _is_date_header(value):
 def _is_pollutant_header(value, pollutant):
     if value in POLLUTANT_ALIASES[pollutant]:
         return True
-    if pollutant == "PM2.5":
-        return value.startswith("pm2.5 ") or value.startswith("pm 2.5 ")
-    return value.startswith("pm10 ")
+    # Accept a recognised pollutant label followed by an explicit unit suffix.
+    prefixes = {
+        "PM2.5": ("pm2.5 ", "pm 2.5 ", "pm25 ", "pm 2 5 "),
+        "PM10": ("pm10 ", "pm 10 "),
+        "NO2": ("no2 ", "no 2 ", "nitrogen dioxide "),
+        "SO2": ("so2 ", "so 2 ", "sulphur dioxide ", "sulfur dioxide "),
+        "CO": ("co ", "carbon monoxide "),
+        "O3": ("o3 ", "o 3 ", "ozone "),
+        "NH3": ("nh3 ", "nh 3 ", "ammonia "),
+        "Pb": ("pb ", "lead "),
+    }
+    return value.startswith(prefixes[pollutant])
 
 
 def _find_header(raw):
-    """Find a row containing a timestamp field and at least one PM column."""
+    """Find a row containing a timestamp field and at least one recognised CPCB pollutant column."""
     for row_index in range(min(len(raw), 50)):
         values = [_normalise(v) for v in raw.iloc[row_index].tolist()]
         has_date = any(_is_date_header(v) for v in values)
@@ -71,7 +86,7 @@ def _column_for(values, aliases):
 def _parse_sheet(raw, station):
     header_row, header_values = _find_header(raw)
     if header_row is None:
-        return None, "No recognised date/PM2.5/PM10 header row"
+        return None, "No recognised date/CPCB pollutant header row"
 
     data = raw.iloc[header_row + 1:].copy()
     data.columns = [
@@ -117,17 +132,17 @@ def _parse_sheet(raw, station):
     diagnostic_text = "; ".join(diagnostics)
     if not pieces:
         return None, (
-            "Header found, but no numeric PM observations parsed"
+            "Header found, but no numeric CPCB pollutant observations parsed"
             + (f"; {diagnostic_text}" if diagnostic_text else "")
         )
     return pd.concat(pieces, ignore_index=True), (
-        "Parsed measured PM observations"
+        "Parsed measured CPCB pollutant observations"
         + (f"; {diagnostic_text}" if diagnostic_text else "")
     )
 
 
 def load_cpcb_observations(root=None):
-    """Load recognised timestamped PM observations and return data plus file audit."""
+    """Load recognised timestamped CPCB pollutant observations and return data plus file audit."""
     root = Path(root) if root is not None else Path(__file__).resolve().parent
     observations, audit, previews = [], [], {}
 

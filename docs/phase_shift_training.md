@@ -25,7 +25,7 @@ traffic, terrain or emission attributes.
 ## CPCB workbook forensic audit
 
 The Streamlit dashboard includes a read-only workbook structure audit. It
-reports workbook properties, sheet visibility, recognised PM header labels,
+reports workbook properties, sheet visibility, recognised CPCB AQI pollutant header labels,
 unit text found near headers, formula-cell counts, and the most common spacing
 between timestamps already parsed by the CPCB workbook reader.
 
@@ -55,7 +55,7 @@ The manifest must explicitly provide:
 
 The manifest is a required operator assertion, not something inferred from
 Excel cell formatting. Do not fill it with guesses. In particular, confirm
-whether PM values are hourly concentrations or CPCB running averages, and
+whether each pollutant's values are hourly concentrations or CPCB running averages, and
 whether the source timestamps are local time or another timezone.
 
 For each pollutant and horizon, the evaluator:
@@ -98,7 +98,7 @@ After verifying the exact CPCB export documentation, copy
 `config/cpcb_export_metadata.example.json` to
 `config/cpcb_export_metadata.json`. Complete every required field, attach
 page/section evidence for timezone, timestamp interval convention, aggregation,
-and both PM pollutants, then set review status to `verified` only after an
+and each pollutant included in the experiment, then set review status to `verified` only after an
 actual evidence review. The runner validates this record and rejects missing,
 placeholder, invalid-timezone, or unreviewed metadata.
 

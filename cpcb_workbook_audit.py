@@ -12,7 +12,7 @@ import re
 import pandas as pd
 from openpyxl import load_workbook
 
-from cpcb_excel_data import EXPECTED_STATION_FILES
+from cpcb_excel_data import EXPECTED_STATION_FILES, POLLUTANT_ALIASES, _is_pollutant_header
 
 
 def _normalise(value) -> str:
@@ -23,7 +23,7 @@ def _normalise(value) -> str:
 
 
 def _find_header_context(worksheet):
-    """Return the first plausible date + PM header row without guessing columns."""
+    """Return the first plausible date + CPCB pollutant header row."""
     for row_number, row in enumerate(
         worksheet.iter_rows(
             min_row=1, max_row=min(worksheet.max_row or 1, 50), values_only=True
@@ -37,13 +37,13 @@ def _find_header_context(worksheet):
             or label.startswith("to date")
             for label in labels
         )
-        pm_labels = [
+        pollutant_labels = [
             str(value).strip()
             for value, label in zip(row, labels)
-            if label.startswith(("pm2.5", "pm 2.5", "pm25", "pm10", "pm 10"))
+            if any(_is_pollutant_header(label, pollutant) for pollutant in POLLUTANT_ALIASES)
         ]
-        if has_date and pm_labels:
-            return row_number, pm_labels
+        if has_date and pollutant_labels:
+            return row_number, pollutant_labels
     return None, []
 
 
@@ -123,7 +123,7 @@ def build_cpcb_workbook_audit(
                 "Sheet names": "—",
                 "Hidden sheets": "—",
                 "Header row(s)": "—",
-                "PM header labels": "—",
+                "CPCB pollutant header labels": "—",
                 "Header unit text": "Not stated",
                 "Most common observed timestamp spacing": "No parsed timestamps",
                 "Spacing occurrences": 0,
@@ -178,8 +178,8 @@ def build_cpcb_workbook_audit(
                 "Inspection status": "Inspected",
                 "Sheet names": ", ".join(sheet_names) if sheet_names else "—",
                 "Hidden sheets": ", ".join(hidden_sheets) if hidden_sheets else "None",
-                "Header row(s)": "; ".join(header_rows) if header_rows else "No recognised PM/date header",
-                "PM header labels": "; ".join(pm_headers) if pm_headers else "Not found",
+                "Header row(s)": "; ".join(header_rows) if header_rows else "No recognised CPCB pollutant/date header",
+                "CPCB pollutant header labels": "; ".join(pm_headers) if pm_headers else "Not found",
                 "Header unit text": "; ".join(sorted(set(unit_text))) if unit_text else "Not stated in nearby header cells",
                 "Most common observed timestamp spacing": spacing,
                 "Spacing occurrences": spacing_count,
@@ -197,7 +197,7 @@ def build_cpcb_workbook_audit(
                 "Sheet names": "Unavailable",
                 "Hidden sheets": "Unavailable",
                 "Header row(s)": "Unavailable",
-                "PM header labels": "Unavailable",
+                "CPCB pollutant header labels": "Unavailable",
                 "Header unit text": "Unavailable",
                 "Most common observed timestamp spacing": "Unavailable",
                 "Spacing occurrences": 0,

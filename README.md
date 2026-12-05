@@ -24,9 +24,12 @@ usable workbooks in this repository. They remain unavailable; no readings are
 estimated, copied from nearby stations, or synthetically generated. BTM Layout
 is retained in the station list.
 
-The dashboard parses timestamped PM2.5 and PM10 values from recognised workbook
-headers. It displays workbook parsing status, station summaries, measured
-history, downloadable parsed observations, and raw workbook previews. Use the
+The dashboard recognises all eight CPCB AQI pollutant headers (PM2.5, PM10,
+NO2, SO2, CO, O3, NH3 and Pb) and parses only pollutants actually present in
+the CPCB workbooks. The completeness audit reports each pollutant separately;
+missing gas/metal observations remain missing and are never fabricated. The
+app displays workbook parsing status, station summaries, measured history,
+downloadable parsed observations, and raw workbook previews. Use the
 Streamlit multipage navigation to open **Phase-Shift AI** for a visual summary
 of the model and its current readiness. That page is a status/methodology view,
 not a live prediction interface.
@@ -47,8 +50,9 @@ not a live prediction interface.
 - Timestamps are parsed as supplied and are not timezone-converted. Confirm
   the workbook timezone, measurement units and export aggregation from the
   source export before creating a training dataset.
-- The PM-only indicative AQI shown by the dashboard is not the complete
-  official CPCB AQI; it uses only PM2.5 and PM10 and is labelled accordingly.
+- The currently displayed indicative index remains PM-only; it is not the
+  complete official CPCB AQI. Parsing and completeness auditing all eight
+  pollutants does not imply that all eight are present in the workbooks.
 - Official station IDs and operating agencies for the eight workbook stations
   are reconciled against the CPCB reply filed before the National Green
   Tribunal in OA 1069/2024, Annexure-I (20 January 2025):
@@ -87,8 +91,8 @@ The repository now contains:
 The new pipeline has **not** been run on the CPCB workbooks and does not
 publish live or road-level forecasts. It requires a reviewed CPCB metadata
 JSON record with source-document evidence for timezone, timestamp interval
-convention, export aggregation, and PM2.5/PM10 units and value semantics. The
-runner rejects incomplete or unreviewed metadata, duplicate keys, negative
+convention, export aggregation, and pollutant-specific units and value semantics for all
+eight CPCB AQI pollutants. The runner rejects incomplete or unreviewed metadata, duplicate keys, negative
 values and non-hour-aligned timestamps. No second rolling average is applied
 automatically.
 
