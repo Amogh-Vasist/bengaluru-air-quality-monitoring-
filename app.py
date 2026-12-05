@@ -212,8 +212,8 @@ status_rows = [
     },
     {
         "Stage": "Station spatial readiness",
-        "Status": "Blocked — coordinates unverified" if metadata_issues else "Ready",
-        "Detail": "Official station IDs are recorded; verified coordinates are still required for spatial coupling.",
+        "Status": "Six-node graph available; 2 stations unresolved" if metadata_issues else "Coordinate records available",
+        "Detail": "Six supplied Government OGD coordinate records are configured for graph geometry; cross-check station identity before physical wind-transport use. Peenya and Hombegowda remain unresolved.",
     },
     {
         "Stage": "Station baseline experiments",
@@ -222,8 +222,8 @@ status_rows = [
     },
     {
         "Stage": "Phase-Shift V1",
-        "Status": "Designed; not trained",
-        "Detail": "Mathematical foundation and tested components exist; no fitted coupling model or validated forecast is published.",
+        "Status": "Pipeline implemented; awaiting CPCB metadata",
+        "Detail": "Six-station graph and offline empirical-lag evaluator are implemented. No CPCB training run or validated forecast has been published.",
     },
     {
         "Stage": "Road-level estimates",
@@ -234,8 +234,9 @@ status_rows = [
 st.dataframe(pd.DataFrame(status_rows), use_container_width=True, hide_index=True)
 st.info(
     "Next gate: confirm the CPCB workbook export timezone, aggregation interval, "
-    "and exact meaning of the PM2.5/PM10 columns. Until then, baseline metrics "
-    "and AI forecasts remain unpublished. BTM Layout remains included."
+    "and whether PM2.5/PM10 values are hourly concentrations or already-running "
+    "averages. The six-node geometry is prepared, but training and forecasts "
+    "remain disabled until those semantics are verified. BTM Layout remains included."
 )
 
 st.subheader("Workbook status")
@@ -264,9 +265,10 @@ with st.expander("Pre-AI data quality and station metadata audit", expanded=True
     metadata_issues = validate_station_metadata()
     st.warning(
         f"There are {len(metadata_issues)} unresolved station metadata items. "
-        "Spatial modelling remains blocked until official station IDs and "
-        "coordinates are verified. "
-        "BTM Layout remains included; no coordinates have been guessed."
+        "Six supplied coordinate records are configured with their Government "
+        "OGD source attribution. Peenya and Hombegowda Nagar remain outside the "
+        "spatial graph; station identity should be cross-checked before using "
+        "physical wind-transport lags. BTM Layout remains included."
     )
 
 if observations.empty:
