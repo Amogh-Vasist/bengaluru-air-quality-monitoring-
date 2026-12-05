@@ -149,7 +149,7 @@ def load_cpcb_observations(root=None):
                 parsed, status = _parse_sheet(raw, station)
                 if parsed is not None:
                     station_parts.append(parsed)
-                    messages.append(f"{sheet}: {len(parsed)} pollutant rows")
+                    messages.append(f"{sheet}: {len(parsed)} pollutant rows; {status}")
                 else:
                     messages.append(f"{sheet}: {status}")
             if station_parts:
