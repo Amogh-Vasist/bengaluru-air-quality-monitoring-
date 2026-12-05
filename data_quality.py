@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import pandas as pd
 
-from cpcb_excel_data import EXPECTED_STATION_FILES
+from cpcb_excel_data import EXPECTED_STATION_FILES, POLLUTANT_ALIASES
 
 REQUIRED_COLUMNS = {"station", "timestamp", "pollutant", "value"}
-POLLUTANTS = ("PM2.5", "PM10")
+POLLUTANTS = tuple(POLLUTANT_ALIASES)
 
 
 def _audit_count(value) -> int:
