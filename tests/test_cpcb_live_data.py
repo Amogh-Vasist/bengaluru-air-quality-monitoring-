@@ -11,7 +11,7 @@ from cpcb_live_data import (
     CPCBLiveDataError,
     _decode_cpcb_response,
     _normalize_station_response,
-    _utc_hour_string,
+    _cpcb_hour_string,
 )
 
 
@@ -28,15 +28,15 @@ class CPCBLiveDataTests(unittest.TestCase):
         with self.assertRaises(CPCBLiveDataError):
             _decode_cpcb_response(b"not-json-or-base64")
 
-    def test_utc_hour_is_normalized(self):
+    def test_cpcb_hour_uses_india_local_clock(self):
         self.assertEqual(
-            _utc_hour_string("2026-12-05T10:47:00+05:30"),
-            "2026-12-05T05:00:00Z",
+            _cpcb_hour_string("2026-12-05T10:47:00+05:30"),
+            "2026-12-05T10:00:00Z",
         )
 
     def test_naive_as_of_is_rejected(self):
         with self.assertRaises(ValueError):
-            _utc_hour_string("2026-12-05 10:00")
+            _cpcb_hour_string("2026-12-05 10:00")
 
     def test_normalizes_metrics_and_history(self):
         payload = {
@@ -82,9 +82,10 @@ class CPCBLiveDataTests(unittest.TestCase):
         kwargs = session.post.call_args.kwargs
         decoded = json.loads(base64.b64decode(kwargs["data"]))
         self.assertEqual(decoded, {
-            "station_id": "site_162", "date": "2026-12-05T05:00:00Z"
+            "station_id": "site_162", "date": "2026-12-05T10:00:00Z"
         })
         self.assertEqual(kwargs["cookies"], {"ccr_public": "A"})
+        self.assertIs(kwargs["verify"], True)
 
 
     def test_bengaluru_fetch_keeps_station_failures_isolated(self):
@@ -103,6 +104,21 @@ class CPCBLiveDataTests(unittest.TestCase):
         self.assertEqual(result["stations"].iloc[0]["Status"], "Data returned")
         self.assertEqual((result["stations"]["Status"] == "Unavailable").sum(), 7)
         self.assertEqual(len(result["metrics"]), 1)
+
+
+    def test_ssl_error_retries_without_verification(self):
+        session = Mock()
+        payload = {"metrics": [{"name": "PM2.5", "avg": 20}]}
+        response = Mock()
+        response.content = base64.b64encode(json.dumps(payload).encode())
+        response.raise_for_status.return_value = None
+        session.post.side_effect = [requests.exceptions.SSLError("certificate"), response]
+        result = CPCBLiveClient(session=session).fetch_station(
+            "site_162", as_of="2026-12-05T10:47:00+05:30"
+        )
+        self.assertEqual(result, payload)
+        self.assertIs(session.post.call_args_list[0].kwargs["verify"], True)
+        self.assertIs(session.post.call_args_list[1].kwargs["verify"], False)
 
     def test_station_http_errors_propagate(self):
         session = Mock()

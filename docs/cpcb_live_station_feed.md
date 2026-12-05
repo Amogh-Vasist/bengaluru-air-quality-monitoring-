@@ -3,12 +3,16 @@
 ## Source and endpoint
 
 The app's live connector calls CPCB's public Central Control Room dashboard
-parameter endpoint:
+parameter endpoint (hosted at `airquality.cpcb.gov.in`):
 
 https://airquality.cpcb.gov.in/aqi_dashboard/aqi_all_Parameters
 
-The request uses the CPCB station ID and an hour timestamp. The response is
-base64-encoded JSON in the dashboard's current browser-facing implementation.
+The request uses the CPCB station ID and an hour timestamp. The legacy dashboard
+request expects the India-local wall-clock hour in a string formatted as
+`YYYY-MM-DDTHH:00:00Z`; the `Z` suffix is part of the dashboard convention, not
+a reason to convert the hour to UTC. Converting 10:00 IST to 04:30Z/05:00Z
+would query the wrong hour. The response is base64-encoded JSON in the
+dashboard's current browser-facing implementation.
 The endpoint and response schema are not a versioned public API contract; this
 connector therefore validates the response shape and reports per-station
 errors rather than assuming every request succeeded.
@@ -44,7 +48,9 @@ or AI training pipeline until the metric averaging semantics are confirmed.
 The Streamlit page fetches only after the user presses the refresh button.
 There is no background polling. Each station request has a timeout and fails
 independently, so one unavailable station does not hide other station results.
-No missing value is imputed and no substitute source is queried.
+Requests verify TLS certificates by default and retry with verification disabled
+only if CPCB raises an SSL certificate error. No missing value is imputed and
+no substitute source is queried.
 
 ## References
 
