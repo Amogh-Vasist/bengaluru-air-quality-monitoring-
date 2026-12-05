@@ -140,10 +140,15 @@ class StationMetadataTests(unittest.TestCase):
         self.assertEqual(STATION_REGISTRY["Bapuji Nagar"]["official_station_id"], "site_1553")
         self.assertEqual(STATION_REGISTRY["Bapuji Nagar"]["operator"], "KSPCB")
 
-    def test_unverified_coordinates_block_spatial_modelling(self):
+    def test_six_supplied_coordinate_records_and_two_unresolved_stations(self):
         issues = validate_station_metadata()
-        self.assertEqual(len(issues), 8)
-        self.assertTrue(all("coordinates are not verified" in issue for issue in issues))
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(any("Peenya" in issue for issue in issues))
+        self.assertTrue(any("Hombegowda Nagar" in issue for issue in issues))
+        for station in ("Bapuji Nagar", "BTM Layout", "Hebbal", "Jayanagar", "Jigani", "Silk Board"):
+            self.assertIsNotNone(STATION_REGISTRY[station]["latitude"])
+            self.assertIsNotNone(STATION_REGISTRY[station]["longitude"])
+            self.assertIn("data.gov.in", STATION_REGISTRY[station]["coordinate_source_url"])
 
 
 if __name__ == "__main__":
