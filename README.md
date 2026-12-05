@@ -108,6 +108,18 @@ Before publishing forecasts:
    forecasts to road locations. A nearby station reading must not be relabelled
    as a road-level measurement.
 
+## Run the Phase-Shift offline evaluation
+
+The Phase-Shift V1 command-line runner is implemented, but it is gated on
+verified CPCB export metadata. Do not guess the required timezone, hourly
+aggregation procedure or pollutant value semantics.
+
+Once those facts are confirmed from CPCB documentation, see
+[`docs/phase_shift_training.md`](docs/phase_shift_training.md) for the
+command and output artifacts. The runner blocks on unresolved source-data
+quality issues and writes offline evaluation metrics/diagnostics only; it
+does not enable live predictions in Streamlit.
+
 ## Run locally
 
 ```bash
