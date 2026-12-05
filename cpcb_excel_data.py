@@ -1,4 +1,4 @@
-"""Load and audit the CPCB station workbooks without imputing observations."""
+"""Load timestamped CPCB PM observations without imputing or relabelling them."""
 from pathlib import Path
 import re
 
@@ -127,7 +127,7 @@ def _parse_sheet(raw, station):
 
 
 def load_cpcb_observations(root=None):
-    """Load recognised hourly PM observations and return data plus file audit."""
+    """Load recognised timestamped PM observations and return data plus file audit."""
     root = Path(root) if root is not None else Path(__file__).resolve().parent
     observations, audit, previews = [], [], {}
 
@@ -194,7 +194,7 @@ def load_cpcb_observations(root=None):
                     "Duplicate rows removed from dashboard view": duplicate_rows,
                     "Conflicting duplicate groups": conflicting_duplicate_groups,
                     **pollutant_duplicate_metrics,
-                    "Latest observation (IST)": station_data["timestamp"].max().strftime("%d %b %Y %H:%M"),
+                    "Latest timestamp (as supplied)": station_data["timestamp"].max().strftime("%d %b %Y %H:%M"),
                     "Details": "; ".join(messages),
                 })
             else:
@@ -203,7 +203,7 @@ def load_cpcb_observations(root=None):
                     "Workbook": filename,
                     "Status": "Readable; layout not recognised",
                     "Rows": 0,
-                    "Latest observation (IST)": "—",
+                    "Latest timestamp (as supplied)": "—",
                     "Details": "; ".join(messages),
                 })
         except Exception as exc:
@@ -212,7 +212,7 @@ def load_cpcb_observations(root=None):
                 "Workbook": filename,
                 "Status": f"Read error: {type(exc).__name__}",
                 "Rows": 0,
-                "Latest observation (IST)": "—",
+                "Latest timestamp (as supplied)": "—",
                 "Details": "Workbook could not be parsed",
             })
 
@@ -253,12 +253,12 @@ def build_station_summary(observations):
     rows = []
     for station in EXPECTED_STATION_FILES:
         subset = observations[observations["station"] == station]
-        row = {"Station": station, "Latest observation (IST)": "Unavailable",
+        row = {"Station": station, "Latest timestamp (as supplied)": "Unavailable",
                "PM2.5 24h mean (µg/m³)": None, "PM10 24h mean (µg/m³)": None,
                "PM-only indicative AQI": None, "AQI category": "Unavailable"}
         if not subset.empty:
             latest = subset["timestamp"].max()
-            row["Latest observation (IST)"] = latest.strftime("%d %b %Y %H:%M")
+            row["Latest timestamp (as supplied)"] = latest.strftime("%d %b %Y %H:%M")
             window = subset[subset["timestamp"] > latest - pd.Timedelta(hours=24)]
             indices = []
             for pollutant in ("PM2.5", "PM10"):

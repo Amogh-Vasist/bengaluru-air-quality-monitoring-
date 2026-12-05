@@ -22,6 +22,21 @@ available for station-local analysis.
 (km) and bearing (degrees clockwise from north). It does not assign wind,
 traffic, terrain or emission attributes.
 
+## CPCB workbook forensic audit
+
+The Streamlit dashboard includes a read-only workbook structure audit. It
+reports workbook properties, sheet visibility, recognised PM header labels,
+unit text found near headers, formula-cell counts, and the most common spacing
+between timestamps already parsed by the CPCB workbook reader.
+
+These are observations about the supplied files, not proof of the instrument
+sampling interval or the averaging window represented by PM values. Excel
+date/time serials are timezone-naive; a timestamp displayed in a workbook does
+not establish whether it represents IST unless the CPCB export documentation
+says so. The audit therefore labels timestamps "as supplied" and deliberately
+reports pollutant value semantics as not inferable from workbook structure
+alone. CPCB export documentation remains necessary before training.
+
 ## Initial Phase-Shift evaluator
 
 Call `evaluate_phase_shift_v1(observations, manifest=...)` from

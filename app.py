@@ -7,6 +7,7 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 from bengaluru_roads import identify_road_at_point
+from cpcb_workbook_audit import build_cpcb_workbook_audit
 from cpcb_excel_data import (
     EXPECTED_STATION_FILES,
     build_station_summary,
@@ -138,6 +139,9 @@ with st.spinner("Loading CPCB station workbooks..."):
     observations, workbook_audit, workbook_previews = load_cpcb_observations(
         Path(__file__).resolve().parent
     )
+workbook_structure_audit = build_cpcb_workbook_audit(
+    Path(__file__).resolve().parent, observations=observations
+)
 
 parsed_stations = observations["station"].nunique() if not observations.empty else 0
 total_rows = len(observations)
@@ -241,6 +245,17 @@ st.info(
 
 st.subheader("Workbook status")
 st.dataframe(workbook_audit, use_container_width=True, hide_index=True)
+
+with st.expander("CPCB workbook metadata and timestamp evidence"):
+    st.dataframe(workbook_structure_audit, use_container_width=True, hide_index=True)
+    st.caption(
+        "This read-only audit reports workbook properties, sheet structure, PM header labels, "
+        "header unit text and the most common spacing between parsed timestamps. "
+        "Observed timestamp spacing does not establish the instrument sampling interval. "
+        "Excel date cells generally do not encode a timezone, and workbook structure "
+        "cannot establish whether pollutant values are raw hourly concentrations or "
+        "already-running averages; CPCB export documentation is still required."
+    )
 
 with st.expander("Pre-AI data quality and station metadata audit", expanded=True):
     st.markdown(
