@@ -9,6 +9,13 @@ REQUIRED_COLUMNS = {"station", "timestamp", "pollutant", "value"}
 POLLUTANTS = ("PM2.5", "PM10")
 
 
+def _audit_count(value) -> int:
+    """Convert an optional workbook-audit count to an integer safely."""
+    if pd.isna(value):
+        return 0
+    return int(value)
+
+
 def build_observation_quality_report(
     observations: pd.DataFrame,
     workbook_audit: pd.DataFrame | None = None,
@@ -58,7 +65,7 @@ def build_observation_quality_report(
             workbook_row = audit_by_station.get(station, {})
             duplicate_count = max(
                 duplicate_count,
-                int(workbook_row.get(f"{pollutant} duplicate rows removed", 0) or 0),
+                _audit_count(workbook_row.get(f"{pollutant} duplicate rows removed", 0)),
             )
             conflicting_count = max(
                 conflicting_count,
