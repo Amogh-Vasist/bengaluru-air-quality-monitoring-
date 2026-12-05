@@ -7,6 +7,7 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 from bengaluru_roads import identify_road_at_point
+from cpcb_live_data import CPCBLiveClient
 from cpcb_workbook_audit import build_cpcb_workbook_audit
 from cpcb_excel_data import (
     EXPECTED_STATION_FILES,
@@ -132,6 +133,83 @@ with st.expander(
             "under the Open Database License (ODbL). "
             "[Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)."
         )
+
+
+st.header("CPCB live station feed")
+st.caption(
+    "Fetch the latest pollutant metrics currently exposed by CPCB's public "
+    "dashboard for the eight configured Bengaluru stations. This feed is "
+    "separate from the historical Excel workbooks and is not used for AI "
+    "training or official AQI recomputation."
+)
+if st.button("Fetch / refresh CPCB live readings", key="fetch_cpcb_live_readings"):
+    try:
+        with st.spinner("Requesting live station metrics from CPCB..."):
+            st.session_state["cpcb_live_result"] = CPCBLiveClient().fetch_bengaluru()
+        st.session_state.pop("cpcb_live_error", None)
+    except Exception as exc:
+        st.session_state["cpcb_live_error"] = (
+            f"{type(exc).__name__}: {exc}"
+        )
+
+if st.session_state.get("cpcb_live_error"):
+    st.warning(
+        "The CPCB live feed could not be loaded: "
+        + st.session_state["cpcb_live_error"]
+    )
+
+live_result = st.session_state.get("cpcb_live_result")
+if live_result:
+    st.caption(
+        f"Requested CPCB dashboard hour (UTC): {live_result['requested_hour_utc']} · "
+        f"Retrieved: {live_result['retrieved_at_utc']}"
+    )
+    st.subheader("Station connection status")
+    st.dataframe(live_result["stations"], use_container_width=True, hide_index=True)
+    if not live_result["metrics"].empty:
+        st.subheader("Latest CPCB dashboard pollutant metrics")
+        st.dataframe(
+            live_result["metrics"],
+            use_container_width=True,
+            hide_index=True,
+        )
+        if not live_result["history"].empty:
+            live_station = st.selectbox(
+                "Live history station",
+                sorted(live_result["history"]["Station"].dropna().unique()),
+                key="cpcb_live_history_station",
+            )
+            live_history = live_result["history"][
+                live_result["history"]["Station"] == live_station
+            ].copy()
+            if not live_history.empty:
+                live_history["Timestamp"] = pd.to_datetime(
+                    live_history["Timestamp"], errors="coerce"
+                )
+                live_history = live_history.dropna(subset=["Timestamp"])
+                if not live_history.empty:
+                    live_chart = live_history.pivot_table(
+                        index="Timestamp",
+                        columns="Pollutant",
+                        values="Value",
+                        aggfunc="mean",
+                    ).sort_index()
+                    st.line_chart(live_chart)
+    else:
+        st.warning(
+            "CPCB returned no usable pollutant metrics for the configured "
+            "stations. Check station statuses above; no readings are substituted."
+        )
+else:
+    st.info(
+        "Live requests are manual to avoid repeatedly querying CPCB. Press the "
+        "button to fetch the latest dashboard metrics for the configured stations."
+    )
+st.caption(
+    "Source: CPCB public dashboard endpoint. Values are shown as returned by "
+    "CPCB and may be provisional or aggregated. They are not assumed to be raw "
+    "15-minute observations and are not fed into the AQI or AI pipelines."
+)
 
 
 st.header("CPCB station observations and source-data audit")
