@@ -67,8 +67,9 @@ be trained until the following are completed:
    original CPCB exports.
 2. Resolve duplicate conflicts, timestamp timezone, units, cadence and missing
    intervals; preserve missingness rather than filling it.
-3. Verify official station identifiers, operators and coordinates for each
-   workbook station.
+3. Verify official coordinates and current operational status for each
+   workbook station; official station IDs and operating agencies are now
+   recorded from the CPCB filing cited above.
 4. Confirm which genuine meteorological variables are available and authorised.
    Wind-dependent transport features remain disabled without a defensible
    wind source.
