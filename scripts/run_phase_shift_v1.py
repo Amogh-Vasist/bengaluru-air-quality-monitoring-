@@ -104,6 +104,9 @@ def save_evaluation_artifacts(result: dict, quality: pd.DataFrame, output_dir: P
     """Write reproducible offline evaluation outputs, not live predictions."""
     output_dir.mkdir(parents=True, exist_ok=True)
     result["metrics"].to_csv(output_dir / "phase_shift_metrics.csv", index=False)
+    result.get("fold_summary", pd.DataFrame()).to_csv(
+        output_dir / "phase_shift_fold_summary.csv", index=False
+    )
     quality.to_csv(output_dir / "data_quality.csv", index=False)
     diagnostics = {
         "status": result["status"],

@@ -361,6 +361,85 @@ def evaluate_phase_shift_v1(
     )
     if metrics.empty:
         raise ValueError("No eligible forecasts were evaluated in any fold.")
+
+    # Phase-Shift and persistence are evaluated on identical targets. Compute
+    # skill only for that paired comparison; seasonal-naive may have different
+    # availability and is deliberately not assigned a misleading skill score.
+    skill_columns = ["MAE skill vs persistence (%)", "RMSE skill vs persistence (%)"]
+    for column in skill_columns:
+        metrics[column] = np.nan
+    paired_keys = ["Fold", "Station", "Pollutant", "Horizon (hours)"]
+    persistence = (
+        metrics.loc[metrics["Model"] == "persistence", paired_keys
+                   + ["MAE (source units)", "RMSE (source units)"]]
+        .rename(columns={
+            "MAE (source units)": "_persistence_mae",
+            "RMSE (source units)": "_persistence_rmse",
+        })
+    )
+    phase_mask = metrics["Model"] == "phase_shift_empirical"
+    phase_rows = metrics.loc[phase_mask, paired_keys
+                             + ["MAE (source units)", "RMSE (source units)"]]
+    paired = phase_rows.merge(persistence, on=paired_keys, how="left", validate="one_to_one")
+    metrics.loc[phase_mask, skill_columns[0]] = (
+        100 * (1 - paired["MAE (source units)"].to_numpy()
+               / paired["_persistence_mae"].replace(0, np.nan).to_numpy())
+    )
+    metrics.loc[phase_mask, skill_columns[1]] = (
+        100 * (1 - paired["RMSE (source units)"].to_numpy()
+               / paired["_persistence_rmse"].replace(0, np.nan).to_numpy())
+    )
+
+    # Pool fold errors with sample-count weights. Pooled RMSE is reconstructed
+    # from fold MSEs, not by averaging RMSE values. Coverage uses the sum of
+    # evaluated targets divided by the sum of fold target opportunities.
+    summary_rows = []
+    summary_keys = ["Station", "Pollutant", "Horizon (hours)", "Model"]
+    for key, group in metrics.groupby(summary_keys, dropna=False):
+        count = int(group["Evaluated forecasts"].sum())
+        target_count = int(group["Test targets"].sum())
+        summary_rows.append({
+            **dict(zip(summary_keys, key)),
+            "Folds evaluated": int(group["Fold"].nunique()),
+            "Evaluated forecasts": count,
+            "Test targets": target_count,
+            "Evaluation coverage (%)": round(100 * count / max(1, target_count), 1),
+            "MAE (source units)": float(np.average(
+                group["MAE (source units)"], weights=group["Evaluated forecasts"]
+            )),
+            "RMSE (source units)": float(np.sqrt(np.average(
+                np.square(group["RMSE (source units)"]),
+                weights=group["Evaluated forecasts"],
+            ))),
+        })
+    fold_summary = pd.DataFrame(summary_rows)
+    baseline_summary = (
+        fold_summary.loc[fold_summary["Model"] == "persistence",
+                         ["Station", "Pollutant", "Horizon (hours)",
+                          "MAE (source units)", "RMSE (source units)"]]
+        .rename(columns={
+            "MAE (source units)": "_persistence_mae",
+            "RMSE (source units)": "_persistence_rmse",
+        })
+    )
+    fold_summary["MAE skill vs persistence (%)"] = np.nan
+    fold_summary["RMSE skill vs persistence (%)"] = np.nan
+    summary_phase_mask = fold_summary["Model"] == "phase_shift_empirical"
+    summary_phase = fold_summary.loc[summary_phase_mask].merge(
+        baseline_summary,
+        on=["Station", "Pollutant", "Horizon (hours)"],
+        how="left",
+        validate="one_to_one",
+    )
+    fold_summary.loc[summary_phase_mask, "MAE skill vs persistence (%)"] = (
+        100 * (1 - summary_phase["MAE (source units)"].to_numpy()
+               / summary_phase["_persistence_mae"].replace(0, np.nan).to_numpy())
+    )
+    fold_summary.loc[summary_phase_mask, "RMSE skill vs persistence (%)"] = (
+        100 * (1 - summary_phase["RMSE (source units)"].to_numpy()
+               / summary_phase["_persistence_rmse"].replace(0, np.nan).to_numpy())
+    )
+
     verified_manifest = dict(result["manifest"])
     verified_manifest["evaluation"] = (
         f"expanding-window rolling-origin; {fold_count} disjoint folds "
@@ -369,6 +448,7 @@ def evaluate_phase_shift_v1(
     return {
         "manifest": verified_manifest,
         "metrics": metrics,
+        "fold_summary": fold_summary,
         "models": all_models,
         "training_end": pd.Timestamp(fold_summaries[0]["training_end"]),
         "test_start": pd.Timestamp(fold_summaries[0]["test_start"]),
