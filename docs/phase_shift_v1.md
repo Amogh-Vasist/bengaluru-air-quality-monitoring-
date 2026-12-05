@@ -77,7 +77,7 @@ Choose \(\lambda\) and \(\rho\) on validation data only. Initial code defaults a
 - Resolve conflicting duplicate rows against the original CPCB workbook before training.
 - Confirm units, timezone, hourly aggregation from CPCB's 15-minute source protocol, and any calibration/maintenance flags.
 - Do not use legacy hand-assigned terrain/dust/commuting scores or default coefficient vectors; they are not verified CPCB measurements.
-- Physical wind inputs must have approved provenance, units, timestamps, and quality controls. No external meteorology is silently introduced.
+- Six station coordinate records are supplied from the Government of India OGD visualization and recorded separately from CPCB station-ID provenance. Cross-check station identity/current operation before physical wind transport; Peenya and Hombegowda Nagar remain unresolved. Physical wind inputs must have approved provenance, units, timestamps, and quality controls. No external meteorology is silently introduced.
 - Do not train on the dashboard's PM-only indicative AQI.
 
 ## 7. Parameter estimation procedure
@@ -115,8 +115,8 @@ Here (q_{ri}) are spatial weights derived from verified geometry and a validated
 
 ## 11. Current code mapping
 
-`phase_shift.py` provides tested primitives for coordinate/bearing validation, physical lag with calm/misaligned fallback, training-only empirical lag estimation, lagged residual design, ridge coupling with an L1 influence cap, residual correction, persistence/seasonal-naive baselines, chronological splitting, and MAE/RMSE. It is deliberately not wired to `app.py`, does not load legacy station coordinates, does not fetch weather, and does not train automatically on workbook data.
+`phase_shift.py` provides tested primitives for coordinate/bearing validation, physical lag with calm/misaligned fallback, training-only empirical lag estimation, lagged residual design, ridge coupling with an L1 influence cap, residual correction, persistence/seasonal-naive baselines, chronological splitting, and MAE/RMSE. `phase_shift_network.py` separately builds the six-node geometry graph from supplied OGD coordinate records. `phase_shift_trainer.py` provides an offline evaluator but is not wired to `app.py`, does not fetch weather, and does not train automatically on workbook data.
 
 ## 12. Readiness gates before any public forecast
 
-Resolve workbook units/timezone/cadence and duplicate conflicts; verify official coordinates; approve and validate wind data; establish training-only residuals and lag selection; pass leakage tests; show reproducible baseline improvements across multiple chronological windows; and implement calibrated uncertainty/staleness safeguards. Road estimates additionally require independent spatial validation.
+Resolve workbook units/timezone/cadence and duplicate conflicts; cross-check the six supplied coordinate records against station identities and resolve Peenya/Hombegowda; approve and validate wind data before physical lags; run the offline evaluator only after CPCB export semantics are confirmed; establish training-only residuals and lag selection; pass leakage tests; show reproducible baseline improvements across multiple chronological windows; and implement calibrated uncertainty/staleness safeguards. Road estimates additionally require independent spatial validation.
