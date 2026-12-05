@@ -83,18 +83,25 @@ def evaluate_naive_baselines(observations, *, horizons=(1, 6, 24),
     return pd.DataFrame(rows)
 
 
-def build_experiment_manifest(*, source_timezone, hourly_aggregation, input_files):
-    """Record explicit source semantics and provenance for reproducibility."""
-    timezone, aggregation = str(source_timezone).strip(), str(hourly_aggregation).strip()
+def build_experiment_manifest(*, source_timezone, hourly_aggregation, value_semantics, input_files):
+    """Record explicit CPCB export semantics and provenance for reproducibility."""
+    timezone = str(source_timezone).strip()
+    aggregation = str(hourly_aggregation).strip()
+    semantics = str(value_semantics).strip()
     if not timezone:
         raise ValueError("Confirm the source timezone before experiments.")
     if not aggregation or aggregation.lower() in {"unknown", "not known", "unverified"}:
-        raise ValueError("Confirm the documented hourly aggregation method.")
+        raise ValueError("Confirm the documented export interval/aggregation method.")
+    if not semantics or semantics.lower() in {"unknown", "not known", "unverified"}:
+        raise ValueError("Confirm whether workbook values are hourly concentrations or rolling averages.")
     if not input_files:
         raise ValueError("List the source workbooks used.")
     return {
+        "source": "CPCB only",
         "source_timezone": timezone,
         "hourly_aggregation": aggregation,
+        "value_semantics": semantics,
+        "aqi_methodology": "CPCB running-average windows; AQI is derived separately from pollutant concentrations",
         "input_files": sorted(str(name) for name in input_files),
         "imputation": "none",
         "evaluation": "chronological rolling-origin; final time block held out",
