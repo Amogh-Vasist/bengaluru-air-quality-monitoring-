@@ -9,7 +9,10 @@ REQUIRED_COLUMNS = {"station", "timestamp", "pollutant", "value"}
 POLLUTANTS = ("PM2.5", "PM10")
 
 
-def build_observation_quality_report(observations: pd.DataFrame) -> pd.DataFrame:
+def build_observation_quality_report(
+    observations: pd.DataFrame,
+    workbook_audit: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     """Return one diagnostic row per expected station and PM pollutant.
 
     Coverage is measured only between the first and last valid observation.
@@ -23,6 +26,11 @@ def build_observation_quality_report(observations: pd.DataFrame) -> pd.DataFrame
             "Observation data is missing required columns: "
             + ", ".join(sorted(missing_columns))
         )
+
+    audit_by_station = {}
+    if workbook_audit is not None and not workbook_audit.empty:
+        if "Station" in workbook_audit.columns:
+            audit_by_station = workbook_audit.set_index("Station").to_dict("index")
 
     rows = []
     for station in EXPECTED_STATION_FILES:
@@ -47,6 +55,19 @@ def build_observation_quality_report(observations: pd.DataFrame) -> pd.DataFrame
             )
             duplicate_groups = subset.groupby("timestamp")["value"].nunique()
             conflicting_count = int((duplicate_groups > 1).sum())
+            workbook_row = audit_by_station.get(station, {})
+            duplicate_count = max(
+                duplicate_count,
+                int(workbook_row.get(f"{pollutant} duplicate rows removed", 0) or 0),
+            )
+            conflicting_count = max(
+                conflicting_count,
+                int(
+                    workbook_row.get(
+                        f"{pollutant} conflicting duplicate groups", 0
+                    ) or 0
+                ),
+            )
             non_hourly_count = int(
                 (
                     (subset["timestamp"].dt.minute != 0)
