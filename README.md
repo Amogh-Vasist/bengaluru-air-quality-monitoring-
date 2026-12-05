@@ -60,8 +60,11 @@ trained as a concentration forecaster. Its default coefficients and legacy
 station metadata are not validated model parameters. It must not be presented
 as a trained or evaluated AI model.
 
-The previous synthetic-data training route remains disabled. No model should
-be trained until the following are completed:
+The previous synthetic-data training route remains disabled. The legacy
+Phase-Shift feature set also contains manually assigned terrain, dust and
+commuting descriptors; these are not measurements from the CPCB workbooks and
+must be independently sourced, justified or removed before training. No model
+should be trained until the following are completed:
 
 1. Inspect the actual workbook layouts and confirm parsed values against the
    original CPCB exports.
