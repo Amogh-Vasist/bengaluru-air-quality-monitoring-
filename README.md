@@ -27,8 +27,9 @@ is retained in the station list.
 The dashboard recognises all eight CPCB AQI pollutant headers (PM2.5, PM10,
 NO2, SO2, CO, O3, NH3 and Pb) and parses only pollutants actually present in
 the CPCB workbooks. The completeness audit reports each pollutant separately;
-missing gas/metal observations remain missing and are never fabricated. It displays workbook parsing status, station summaries, measured
-history, downloadable parsed observations, and raw workbook previews. Use the
+missing gas/metal observations remain missing and are never fabricated. The
+app displays workbook parsing status, station summaries, measured history,
+downloadable parsed observations, and raw workbook previews. Use the
 Streamlit multipage navigation to open **Phase-Shift AI** for a visual summary
 of the model and its current readiness. That page is a status/methodology view,
 not a live prediction interface.
@@ -90,8 +91,8 @@ The repository now contains:
 The new pipeline has **not** been run on the CPCB workbooks and does not
 publish live or road-level forecasts. It requires a reviewed CPCB metadata
 JSON record with source-document evidence for timezone, timestamp interval
-convention, export aggregation, and pollutant-specific units and value semantics. The
-runner rejects incomplete or unreviewed metadata, duplicate keys, negative
+convention, export aggregation, and pollutant-specific units and value semantics for all
+eight CPCB AQI pollutants. The runner rejects incomplete or unreviewed metadata, duplicate keys, negative
 values and non-hour-aligned timestamps. No second rolling average is applied
 automatically.
 
