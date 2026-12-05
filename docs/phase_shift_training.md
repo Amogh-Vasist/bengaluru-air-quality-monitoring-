@@ -78,9 +78,18 @@ For each pollutant and horizon, the evaluator:
 
 The evaluator reports source-unit MAE/RMSE, evaluated sample count, coverage,
 training design size and mean number of spatial terms used, with a fold ID and
-training/test dates. Test windows do not overlap; lag selection and coupling
-fits are repeated from scratch for each fold. It returns fitted
-lag/coupling metadata for audit. It does not tune hyperparameters on the test
+training/test dates. Phase-Shift MAE/RMSE skill versus persistence is reported
+only on the identical target timestamps used by both methods. Seasonal-naive
+coverage can differ, so no paired skill score is assigned to it.
+
+A cross-fold summary is also produced per station, pollutant, horizon and
+model. MAE is weighted by evaluated sample count; pooled RMSE is reconstructed
+from weighted fold mean-squared errors rather than averaging fold RMSEs.
+Coverage is total evaluated forecasts divided by total fold target
+opportunities. The summary includes fold count, sample count and paired
+Phase-Shift skill versus persistence. Positive skill indicates lower error
+than persistence; negative skill indicates worse performance. Fold-level
+results remain available so aggregation cannot conceal instability. It does not tune hyperparameters on the test
 block, calculate AQI, train on road labels, or create a live prediction API.
 
 ## Reproducible command-line evaluation
