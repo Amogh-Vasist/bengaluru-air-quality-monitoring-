@@ -152,20 +152,29 @@ m3.metric("Parsed pollutant observations", f"{total_rows:,}")
 # Make the AI workstream and its remaining evidence gates visible in the app.
 metadata_issues = validate_station_metadata()
 quality_snapshot = build_observation_quality_report(observations, workbook_audit)
+def _contains_positive_count(values) -> bool:
+    """Check diagnostic counts without requiring an extra pandas import."""
+    for value in values:
+        try:
+            if float(value) > 0:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
 has_conflicting_duplicates = (
     not workbook_audit.empty
     and "Conflicting duplicate groups" in workbook_audit.columns
-    and pd.to_numeric(
-        workbook_audit["Conflicting duplicate groups"], errors="coerce"
-    ).fillna(0).sum() > 0
+    and _contains_positive_count(workbook_audit["Conflicting duplicate groups"])
 )
 has_bad_timestamps = (
     not quality_snapshot.empty
-    and quality_snapshot["Non-hour-aligned timestamps"].fillna(0).astype(int).sum() > 0
+    and _contains_positive_count(quality_snapshot["Non-hour-aligned timestamps"])
 )
 has_negative_values = (
     not quality_snapshot.empty
-    and quality_snapshot["Negative values"].fillna(0).astype(int).sum() > 0
+    and _contains_positive_count(quality_snapshot["Negative values"])
 )
 
 st.header("AI development status")
