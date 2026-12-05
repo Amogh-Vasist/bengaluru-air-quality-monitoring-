@@ -158,7 +158,7 @@ with st.expander("Pre-AI data quality and station metadata audit", expanded=True
         "duplicates, non-hour-aligned timestamps and extreme values are flagged. "
         "No missing values are filled or corrected."
     )
-    quality_report = build_observation_quality_report(observations)
+    quality_report = build_observation_quality_report(observations, workbook_audit)
     st.dataframe(quality_report, use_container_width=True, hide_index=True)
     st.caption(
         "Hourly coverage is calculated only between each pollutant's first and "
