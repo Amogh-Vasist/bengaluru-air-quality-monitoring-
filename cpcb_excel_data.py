@@ -164,6 +164,27 @@ def load_cpcb_observations(root=None):
                         > 1
                     ).sum()
                 )
+                pollutant_duplicate_metrics = {}
+                for pollutant in POLLUTANT_ALIASES:
+                    pollutant_data = station_data[
+                        station_data["pollutant"] == pollutant
+                    ]
+                    pollutant_duplicate_metrics[
+                        f"{pollutant} duplicate rows removed"
+                    ] = int(
+                        pollutant_data.duplicated(
+                            ["station", "timestamp"], keep="first"
+                        ).sum()
+                    )
+                    pollutant_duplicate_metrics[
+                        f"{pollutant} conflicting duplicate groups"
+                    ] = int(
+                        (
+                            pollutant_data.groupby(
+                                ["station", "timestamp"]
+                            )["value"].nunique() > 1
+                        ).sum()
+                    )
                 observations.append(station_data)
                 audit.append({
                     "Station": station,
@@ -172,6 +193,7 @@ def load_cpcb_observations(root=None):
                     "Rows": len(station_data),
                     "Duplicate rows removed from dashboard view": duplicate_rows,
                     "Conflicting duplicate groups": conflicting_duplicate_groups,
+                    **pollutant_duplicate_metrics,
                     "Latest observation (IST)": station_data["timestamp"].max().strftime("%d %b %Y %H:%M"),
                     "Details": "; ".join(messages),
                 })
