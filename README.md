@@ -44,10 +44,13 @@ history, downloadable parsed observations, and raw workbook previews.
   creating a training dataset.
 - The PM-only indicative AQI shown by the dashboard is not the complete
   official CPCB AQI; it uses only PM2.5 and PM10 and is labelled accordingly.
-- The station metadata registry intentionally leaves official station IDs,
-  operators, operational status and coordinates unverified. It does not guess
-  coordinates. All eight stations, including BTM Layout, require authoritative
-  metadata reconciliation before spatial modelling.
+- Official station IDs and operating agencies for the eight workbook stations
+  are reconciled against the CPCB reply filed before the National Green
+  Tribunal in OA 1069/2024, Annexure-I (20 January 2025):
+  [CPCB station list in the NGT filing](https://www.greentribunal.gov.in/sites/default/files/news_updates/REPLY%20BY%20R-1%20CPCB%20IN%20OA%20NO.%201069%20of%202024%20News%20Item%20titled%20CSE%20report%20finds%20dangerous%20increase%20in%20ozone%20pollution%20across%20urban%20India.pdf).
+- Official coordinates and current operational status remain unverified and
+  are deliberately left blank. No coordinates are guessed. Coordinate
+  verification is still required before spatial modelling.
 
 ## AI / forecasting status
 
