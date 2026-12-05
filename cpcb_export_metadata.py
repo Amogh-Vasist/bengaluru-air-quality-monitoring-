@@ -77,6 +77,9 @@ def validate_cpcb_export_metadata(metadata: dict) -> dict:
         raise CPCBMetadataError(
             f"timestamps.timezone is not a recognised IANA timezone: {timezone!r}."
         ) from exc
+    interval_convention = _text(
+        timestamps.get("interval_label_convention"), "timestamps.interval_label_convention"
+    )
     timestamp_evidence = _evidence(timestamps, "timestamps")
 
     cadence = _text(aggregation.get("source_record_cadence"), "aggregation.source_record_cadence")
@@ -134,6 +137,7 @@ def validate_cpcb_export_metadata(metadata: dict) -> dict:
             "document_version_or_date": document_version,
             "document_url_or_filename": document_reference,
             "timestamp_timezone": timezone,
+            "interval_label_convention": interval_convention,
             "timestamp_evidence": {
                 "page_or_section": timestamp_evidence[0],
                 "summary": timestamp_evidence[1],
