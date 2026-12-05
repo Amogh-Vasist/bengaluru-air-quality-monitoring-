@@ -53,7 +53,9 @@ def _decode_cpcb_response(content: bytes) -> dict[str, Any]:
 
 
 def _number_or_none(value):
-    if value is None or value == "" or str(value).strip().lower() in {"-", "na", "n/a", "null"}:
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip().lower() in {"", "-", "na", "n/a", "null"}:
         return None
     try:
         number = float(value)
