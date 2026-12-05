@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from data_quality import build_observation_quality_report
 from scripts.run_phase_shift_v1 import (
     parse_horizons,
     save_evaluation_artifacts,
@@ -44,6 +45,25 @@ class PhaseShiftRunnerTests(unittest.TestCase):
         issues = validate_cpcb_inputs(observations, audit, pd.DataFrame())
         self.assertTrue(any("invalid timestamps" in issue for issue in issues))
         self.assertTrue(any("non-numeric" in issue for issue in issues))
+
+    def test_extreme_value_review_does_not_assume_measurement_units(self):
+        observations = pd.DataFrame({
+            "station": ["Bapuji Nagar"],
+            "timestamp": [pd.Timestamp("2026-01-01 00:00")],
+            "pollutant": ["PM2.5"],
+            "value": [1201.0],
+        })
+        report = build_observation_quality_report(observations)
+        self.assertIn("Values > 1000 (source units; review)", report.columns)
+        self.assertNotIn("µg/m³", " ".join(report.columns))
+        self.assertEqual(
+            report.loc[
+                (report["Station"] == "Bapuji Nagar")
+                & (report["Pollutant"] == "PM2.5"),
+                "Values > 1000 (source units; review)",
+            ].iloc[0],
+            1,
+        )
 
     def test_artifacts_are_explicitly_offline_and_reproducible(self):
         with tempfile.TemporaryDirectory() as directory:
