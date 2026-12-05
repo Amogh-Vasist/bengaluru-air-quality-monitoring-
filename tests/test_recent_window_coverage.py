@@ -33,7 +33,7 @@ class RecentWindowCoverageTests(unittest.TestCase):
     def test_empty_data_reports_zero_coverage_for_all_station_pollutants(self):
         observations = pd.DataFrame(columns=["station","timestamp","pollutant","value"])
         report = build_recent_window_coverage_report(observations, window_hours=5)
-        self.assertEqual(len(report),16)
+        self.assertEqual(len(report),64)
         self.assertTrue((report["Coverage (%)"]==0.0).all())
         self.assertTrue((report["Missing hourly slots"]==5).all())
 
