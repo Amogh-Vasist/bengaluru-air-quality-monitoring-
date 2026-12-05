@@ -23,6 +23,8 @@ def build_observation_quality_report(
     """Return one diagnostic row per expected station and PM pollutant.
 
     Coverage is measured only between the first and last valid observation.
+    The >1000 outlier flag is a review heuristic in source units; it does not
+    assume or assert a measurement unit.
     It does not imply that leading/trailing hours or the workbook's full
     requested reporting period are present. Timestamps are not timezone-
     converted; source timezone must be confirmed before model training.
@@ -97,7 +99,7 @@ def build_observation_quality_report(
                     "Conflicting duplicate timestamps": 0,
                     "Non-hour-aligned timestamps": 0,
                     "Negative values": 0,
-                    "Values > 1000 µg/m³ (review)": 0,
+                    "Values > 1000 (source units; review)": 0,
                     "Invalid rows in supplied frame": 0,
                     "Status": "No observations",
                 })
@@ -147,7 +149,7 @@ def build_observation_quality_report(
                 "Conflicting duplicate timestamps": conflicting_count,
                 "Non-hour-aligned timestamps": non_hourly_count,
                 "Negative values": negative_count,
-                "Values > 1000 µg/m³ (review)": extreme_count,
+                "Values > 1000 (source units; review)": extreme_count,
                 "Invalid rows in supplied frame": invalid_rows,
                 "Status": status,
             })
