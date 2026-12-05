@@ -1,0 +1,91 @@
+# Six-station Phase-Shift V1 implementation
+
+## Scope
+
+The initial spatial graph contains six stations: Bapuji Nagar, BTM Layout,
+Hebbal, Jayanagar 5th Block (workbook key `Jayanagar`), Jigani and Silk Board.
+Coordinates are recorded in `station_metadata.py` with the Government of
+India OGD visualization as their provenance. This does not assert that the
+coordinate values came from the CPCB station-ID filing. Cross-check station
+identity and current operation before using physical wind transport.
+
+Peenya is intentionally excluded because the supplied OGD table's
+`Shivapura_Peenya` entry was labelled KSPCB, while the workbook's Peenya
+record is mapped to CPCB `site_163`. Hombegowda Nagar is excluded because
+the supplied table did not contain it. Their workbook observations remain
+available for station-local analysis.
+
+## Spatial graph
+
+`phase_shift_network.build_six_station_network()` returns six nodes and all
+30 directed source-to-target pairs. Each pair contains great-circle distance
+(km) and bearing (degrees clockwise from north). It does not assign wind,
+traffic, terrain or emission attributes.
+
+## Initial Phase-Shift evaluator
+
+Call `evaluate_phase_shift_v1(observations, manifest=...)` from
+`phase_shift_trainer.py` with long-form columns:
+
+- `station`
+- `timestamp`
+- `pollutant`
+- `value`
+
+The manifest must explicitly provide:
+- `source_timezone`
+- `hourly_aggregation`
+- `value_semantics`
+- `input_files`
+
+The manifest is a required operator assertion, not something inferred from
+Excel cell formatting. Do not fill it with guesses. In particular, confirm
+whether PM values are hourly concentrations or CPCB running averages, and
+whether the source timestamps are local time or another timezone.
+
+For each pollutant and horizon, the evaluator:
+1. Sorts the six-station observations by timestamp and reserves the final
+   chronological block for testing.
+2. Creates exact-reference residuals (R_h(t)=Y(t)-Y(t-h)); missing
+   references are left missing.
+3. Estimates non-negative empirical source-to-target lags using training
+   residuals only.
+4. Fits ridge residual couplings on the training block with a fixed L1
+   influence cap.
+5. Evaluates persistence and Phase-Shift residual correction on the later
+   test block.
+6. Uses a source residual only if its timestamp is no later than the forecast
+   issue time. It never reads future source observations for a test forecast.
+
+The evaluator reports source-unit MAE/RMSE, evaluated sample count, coverage,
+training design size and mean number of spatial terms used. It returns fitted
+lag/coupling metadata for audit. It does not tune hyperparameters on the test
+block, calculate AQI, train on road labels, or create a live prediction API.
+
+## Current limitations and safeguards
+
+- The evaluator is an offline research experiment, not a production forecaster.
+- It requires verified CPCB export semantics/timezone/aggregation before run.
+- It rejects duplicate station/pollutant/timestamp keys, negative values,
+  invalid values and timestamps not aligned to the hour.
+- Gaps are not imputed. Exact missing baseline/source references are skipped.
+- Empirical lag is predictive association, not causal proof of pollution
+  transport.
+- No wind data is assumed or fetched. Physical advection lag is a later
+  extension after wind provenance and station geometry are verified.
+- Coordinates alone do not establish atmospheric transport.
+- A single held-out time block is preliminary evidence only. Repeatable
+  rolling-origin evaluation and uncertainty calibration are required before
+  any dashboard forecast is enabled.
+- No road-level estimate is produced.
+
+## Test suite
+
+Run:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Synthetic time series in unit tests exercise code paths only. They are not
+CPCB observations and must never be used as project training data.
